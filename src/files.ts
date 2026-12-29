@@ -127,19 +127,29 @@ export async function fullscreen() {
 }
 
 // Android hands us a one-use URL on the bundled app origin, never a filesystem path.
-async function incomingPdf(path: string) {
+async function incomingDocument(path: string) {
   if (!/^\/incoming\/[a-f0-9-]{36}$/.test(path)) return;
   const response = await fetch(path, { cache: "no-store" });
   if (!response.ok || !response.body) {
     throw Error(
-      "Cannot read this PDF. Download it first, then use Open files.",
+      "Cannot read this document. Download it first, then use Open files.",
     );
   }
+  const mime = response.headers.get("Content-Type");
+  if (
+    mime !== "application/pdf" &&
+    mime !==
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  ) {
+    await response.body.cancel();
+    throw Error("Only PDF and DOCX files can be opened from another app.");
+  }
+  const format = mime === "application/pdf" ? "pdf" : "docx";
   const name =
     decodeURIComponent(response.headers.get("X-Omnix-Name") || "")
       .replace(/[\\/\x00-\x1f\u202a-\u202e\u2066-\u2069]/g, "_")
       .trim()
-      .slice(0, 240) || "Document.pdf";
+      .slice(0, 240) || `Document.${format}`;
   const reader = response.body.getReader();
   const parts: BlobPart[] = [];
   let size = 0;
@@ -149,23 +159,32 @@ async function incomingPdf(path: string) {
     size += value.byteLength;
     if (size > 128 * 1024 * 1024) {
       await reader.cancel();
-      throw Error("Choose a PDF up to 128 MiB.");
+      throw Error("Choose a document up to 128 MiB.");
     }
     parts.push(value);
   }
-  const file = new File(parts, /\.pdf$/i.test(name) ? name : name + ".pdf", {
-    type: "application/pdf",
-  });
-  if (!(await file.slice(0, 1024).text()).includes("%PDF-"))
+  const file = new File(
+    parts,
+    ext(name) === format ? name : `${name}.${format}`,
+    { type: mime },
+  );
+  const prefix = file.slice(0, format === "pdf" ? 1024 : 4);
+  // DOCX is a ZIP package; the renderer parses its internal document parts.
+  const valid =
+    format === "pdf"
+      ? (await prefix.text()).includes("%PDF-")
+      : prefix.size === 4 &&
+        new DataView(await prefix.arrayBuffer()).getUint32(0) === 0x504b0304;
+  if (!valid)
     throw Error(
-      "No PDF data received. Download the file first, then use Open files.",
+      `This file does not look like a ${format.toUpperCase()} document.`,
     );
   await load(path + "/" + file.name, file);
 }
 
 if (!desktop) {
-  window.addEventListener("omnix-pdf", (event) => {
+  window.addEventListener("omnix-document", (event) => {
     const path = (event as CustomEvent).detail;
-    if (typeof path === "string") incomingPdf(path).catch(warn);
+    if (typeof path === "string") incomingDocument(path).catch(warn);
   });
 }

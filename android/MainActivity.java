@@ -28,12 +28,23 @@ public class MainActivity extends Activity {
 
     private static final String INDEX = "https://" + HOST + "/index.html";
     private static final String INBOX = "/incoming/";
+    private static final String PDF = "application/pdf";
+    private static final String DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
     private static final String RELEASES = "https://api.github.com/repos/1-DARK/Omnix/releases";
     private static final String RELEASE_QUERY = RELEASES + "?per_page=100";
     private static final String VERSION = "/_omnix/version.txt";
     private static final String APK_UPDATE = "https://github\\.com/1-DARK/Omnix/releases/download/"
         + "v(?:0|[1-9][0-9]{0,15})\\.(?:0|[1-9][0-9]{0,15})\\.(?:0|[1-9][0-9]{0,15})/Omnix-Android\\.apk";
-    private final ConcurrentHashMap<String, Uri> incoming = new ConcurrentHashMap<>();
+    private static final class IncomingDocument {
+        final Uri uri;
+        final String mime;
+
+        IncomingDocument(Uri uri, String mime) {
+            this.uri = uri;
+            this.mime = mime;
+        }
+    }
+    private final ConcurrentHashMap<String, IncomingDocument> incoming = new ConcurrentHashMap<>();
     private final ArrayList<String> waiting = new ArrayList<>();
     private boolean ready;
 
@@ -59,28 +70,44 @@ public class MainActivity extends Activity {
             }
         } else return;
 
-        if (uri == null || !"content".equals(uri.getScheme()) ||
-            !"application/pdf".equalsIgnoreCase(intent.resolveType(this))) {
-            Toast.makeText(this, "Select a PDF using Open files.", Toast.LENGTH_LONG).show();
+        if (uri == null || !"content".equals(uri.getScheme())) {
+            showDocumentPickerHint();
+            return;
+        }
+        String type;
+        try {
+            type = intent.resolveType(this);
+        } catch (RuntimeException invalid) {
+            showDocumentPickerHint();
+            return;
+        }
+        String mime = PDF.equalsIgnoreCase(type) ? PDF : DOCX.equalsIgnoreCase(type) ? DOCX : null;
+        if (mime == null) {
+            showDocumentPickerHint();
             return;
         }
         // Pass only a one-use random handle into the local page. Never interpolate sender data.
         String path = INBOX + UUID.randomUUID();
-        incoming.put(path, uri);
+        incoming.put(path, new IncomingDocument(uri, mime));
         if (ready) deliver(path);
         else waiting.add(path);
     }
 
+    private void showDocumentPickerHint() {
+        Toast.makeText(this, "Select a PDF or Word document using Open files.", Toast.LENGTH_LONG).show();
+    }
+
     private void deliver(String path) {
-        viewer.evaluateJavascript("window.dispatchEvent(new CustomEvent('omnix-pdf',{detail:'"
+        viewer.evaluateJavascript("window.dispatchEvent(new CustomEvent('omnix-document',{detail:'"
             + path + "'}))", null);
     }
 
     // WebView runs interception off the UI thread. Stream from the temporary URI grant.
-    private WebResourceResponse openPdf(String path) {
-        Uri uri = incoming.remove(path);
-        if (uri != null) {
-            String name = "Document.pdf";
+    private WebResourceResponse openDocument(String path) {
+        IncomingDocument document = incoming.remove(path);
+        if (document != null) {
+            Uri uri = document.uri;
+            String name = PDF.equals(document.mime) ? "Document.pdf" : "Document.docx";
             try (Cursor row = getContentResolver().query(uri,
                     new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
                 if (row != null && row.moveToFirst() && !row.isNull(0))
@@ -92,7 +119,8 @@ public class MainActivity extends Activity {
                     java.util.Map<String, String> headers = new java.util.HashMap<>();
                     headers.put("Cache-Control", "no-store");
                     headers.put("X-Omnix-Name", Uri.encode(name));
-                    return new WebResourceResponse("application/pdf", null, 200, "OK", headers, stream);
+                    headers.put("Content-Type", document.mime);
+                    return new WebResourceResponse(document.mime, null, 200, "OK", headers, stream);
                 }
             } catch (IOException | RuntimeException ignored) { }
         }
@@ -139,7 +167,8 @@ public class MainActivity extends Activity {
                 if ("https".equals(uri.getScheme()) && HOST.equals(uri.getHost()) &&
                     path != null && path.startsWith("/") && !path.contains("..")) {
                     try {
-                        if (path.startsWith(INBOX)) return openPdf(path);
+                        if (path.startsWith(INBOX) && "GET".equals(request.getMethod()) &&
+                                !request.isForMainFrame()) return openDocument(path);
                         if (VERSION.equals(path)) {
                             String version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
                             return new WebResourceResponse("text/plain", "UTF-8",

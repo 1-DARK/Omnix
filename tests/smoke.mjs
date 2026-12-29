@@ -91,24 +91,38 @@ try {
   await p.screenshot({ path: "/tmp/omnix-phone.png" });
   // Simulate the one-use handles sent by WebView on cold and warm opens.
   await p.reload();
-  await p.route("**/incoming/*", (route) =>
-    route.request().url().endsWith("3")
-      ? route.fulfill({ status: 403, body: "" })
-      : route.fulfill({
-          path: "public/examples/South Island guide.pdf",
-          headers: { "X-Omnix-Name": encodeURIComponent("Résumé (1).PDF") },
-        }),
-  );
-  for (const id of [1, 2, 3]) {
-    await p.evaluate(
+  const docxMime =
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  await p.route("**/incoming/*", (route) => {
+    const id = Number(route.request().url().slice(-1));
+    if (id === 3) return route.fulfill({ status: 403, body: "" });
+    if (id === 5)
+      return route.fulfill({ body: "Not a document", contentType: docxMime });
+    return route.fulfill({
+      path:
+        id === 4
+          ? "public/examples/Travel brief.docx"
+          : "public/examples/South Island guide.pdf",
+      contentType: id === 4 ? docxMime : "application/pdf",
+      headers: {
+        "X-Omnix-Name": encodeURIComponent(
+          id === 4 ? "Shared brief.DOCX" : "Résumé (1).PDF",
+        ),
+      },
+    });
+  });
+  const openFromAndroid = (id) =>
+    p.evaluate(
       (id) =>
         window.dispatchEvent(
-          new CustomEvent("omnix-pdf", {
+          new CustomEvent("omnix-document", {
             detail: "/incoming/00000000-0000-4000-a000-00000000000" + id,
           }),
         ),
       id,
     );
+  for (const id of [1, 2, 3]) {
+    await openFromAndroid(id);
     if (id < 3) {
       await p.locator(".viewer:visible canvas").waitFor();
       await p.waitForFunction(
@@ -120,9 +134,25 @@ try {
   }
   await p
     .locator(".toast")
-    .filter({ hasText: /Cannot read this PDF/ })
+    .filter({ hasText: /Cannot read this document/ })
     .waitFor();
-  console.log("PDF handoff, duplicate file names and expired grants passed");
+  await openFromAndroid(4);
+  await p
+    .locator(".tab.current")
+    .getByText("Shared brief.DOCX", { exact: true })
+    .waitFor();
+  await p
+    .locator(".viewer:visible")
+    .getByText("Travel brief", { exact: true })
+    .waitFor();
+  await openFromAndroid(5);
+  await p
+    .locator(".toast")
+    .getByText("This file does not look like a DOCX document.")
+    .waitFor();
+  console.log(
+    "PDF and DOCX handoff, duplicate file names, expired grants and invalid content passed",
+  );
   console.log("Passed");
 } finally {
   await browser.close();

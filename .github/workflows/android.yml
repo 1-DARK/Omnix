@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - android/**
+      - src/files.ts
       - .github/workflows/android.yml
     branches: [main]
 permissions:
@@ -30,7 +31,7 @@ jobs:
           name: unsigned-for-local-signing
           path: Omnix-unsigned.apk
           retention-days: 1
-      - name: Test PDF intents in Android 16
+      - name: Test PDF and DOCX intents in Android 16
         timeout-minutes: 8
         run: |
           set -eo pipefail
@@ -62,5 +63,5 @@ jobs:
           path: |
             screen.xml
             emulator.log
-            VIEW.png
-            SEND.png
+            VIEW-*.png
+            SEND-*.png
