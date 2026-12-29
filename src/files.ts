@@ -135,7 +135,8 @@ async function incomingDocument(path: string) {
       "Cannot read this document. Download it first, then use Open files.",
     );
   }
-  const mime = response.headers.get("Content-Type");
+  // WebView may rewrite Content-Type on intercepted responses.
+  const mime = response.headers.get("X-Omnix-Type");
   if (
     mime !== "application/pdf" &&
     mime !==

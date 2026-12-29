@@ -119,7 +119,7 @@ public class MainActivity extends Activity {
                     java.util.Map<String, String> headers = new java.util.HashMap<>();
                     headers.put("Cache-Control", "no-store");
                     headers.put("X-Omnix-Name", Uri.encode(name));
-                    headers.put("Content-Type", document.mime);
+                    headers.put("X-Omnix-Type", document.mime);
                     return new WebResourceResponse(document.mime, null, 200, "OK", headers, stream);
                 }
             } catch (IOException | RuntimeException ignored) { }

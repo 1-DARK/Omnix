@@ -97,14 +97,18 @@ try {
     const id = Number(route.request().url().slice(-1));
     if (id === 3) return route.fulfill({ status: 403, body: "" });
     if (id === 5)
-      return route.fulfill({ body: "Not a document", contentType: docxMime });
+      return route.fulfill({
+        body: "Not a document",
+        headers: { "X-Omnix-Type": docxMime },
+      });
     return route.fulfill({
       path:
         id === 4
           ? "public/examples/Travel brief.docx"
           : "public/examples/South Island guide.pdf",
-      contentType: id === 4 ? docxMime : "application/pdf",
+      contentType: "application/octet-stream",
       headers: {
+        "X-Omnix-Type": id === 4 ? docxMime : "application/pdf",
         "X-Omnix-Name": encodeURIComponent(
           id === 4 ? "Shared brief.DOCX" : "Résumé (1).PDF",
         ),
