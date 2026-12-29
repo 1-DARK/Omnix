@@ -238,6 +238,44 @@ fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std::error::Er
     });
     Ok(())
 }
+const MAC_UPDATES: bool = cfg!(all(target_os = "macos", target_arch = "aarch64"));
+
+#[tauri::command]
+fn app_release_info(app: tauri::AppHandle) -> serde_json::Value {
+    serde_json::json!({
+        "version": app.package_info().version.to_string(),
+        "platform": MAC_UPDATES.then_some("mac"),
+    })
+}
+
+#[tauri::command]
+fn open_mac_update(tag: String) -> Result<()> {
+    let valid = tag.strip_prefix('v').is_some_and(|version| {
+        let parts: Vec<_> = version.split('.').collect();
+        parts.len() == 3
+            && parts.iter().all(|part| {
+                !part.is_empty()
+                    && part.len() <= 16
+                    && part.bytes().all(|b| b.is_ascii_digit())
+                    && (part.len() == 1 || !part.starts_with('0'))
+            })
+    });
+    if !MAC_UPDATES || !valid {
+        return Err("Invalid Mac update".into());
+    }
+    let url = format!(
+        "https://github.com/1-DARK/Omnix/releases/download/{tag}/Omnix-macOS-Apple-Silicon.zip"
+    );
+    let status = Command::new("/usr/bin/open")
+        .arg(url)
+        .status()
+        .map_err(err)?;
+    if !status.success() {
+        return Err("Could not open the update in your browser".into());
+    }
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -252,7 +290,14 @@ fn main() {
                     .extend(paths.iter().cloned());
             }
         })
-        .invoke_handler(tauri::generate_handler![pick, read_file, history, update])
+        .invoke_handler(tauri::generate_handler![
+            pick,
+            read_file,
+            history,
+            update,
+            app_release_info,
+            open_mac_update
+        ])
         .run(tauri::generate_context!())
         .expect("Omnix failed to start");
 }

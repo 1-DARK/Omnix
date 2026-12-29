@@ -175,6 +175,27 @@ footer {
 footer svg {
   color: #1fa478;
 }
+.appUpdates {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  padding: 10px 12px 3px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+.appUpdates [role="status"]:empty {
+  display: none;
+}
+.appUpdates button,
+.appUpdates a {
+  color: var(--blue);
+  font-weight: 600;
+  padding: 3px 0;
+}
+.appUpdates button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
 .workspace,
 .viewer {
   flex: 1;

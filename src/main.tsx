@@ -27,6 +27,7 @@ import {
   ArrowDown,
   ArrowUp,
   FileSearch,
+  Download,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -48,6 +49,7 @@ import {
   type Entry,
 } from "./files";
 import Viewer from "./Viewer";
+import { appRelease, findUpdate, openMacUpdate, type Update } from "./updates";
 import "@fontsource-variable/inter";
 import "./style.css";
 const icons: LucideIcon[] = [
@@ -344,6 +346,34 @@ function App() {
     [collapsed, collapse] = useState(narrow),
     [drag, dragging] = useState(false);
   const help = useRef<HTMLDialogElement>(null);
+  const [release, setRelease] =
+    useState<Awaited<ReturnType<typeof appRelease>>>(null);
+  const [available, setAvailable] = useState<Update | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [updateStatus, setUpdateStatus] = useState("");
+  async function checkUpdates(current: NonNullable<typeof release>) {
+    setChecking(true);
+    setUpdateStatus("Checking for updates…");
+    try {
+      const next = await findUpdate(current);
+      setAvailable(next);
+      setUpdateStatus(
+        next ? `Version ${next.version} is available` : "Omnix is up to date",
+      );
+    } catch {
+      setUpdateStatus("Couldn’t check for updates. Try again online.");
+    } finally {
+      setChecking(false);
+    }
+  }
+  useEffect(() => {
+    appRelease()
+      .then((current) => {
+        setRelease(current);
+        if (current?.platform) void checkUpdates(current);
+      })
+      .catch(console.error);
+  }, []);
   useEffect(() => {
     const query = matchMedia("(max-width: 620px)");
     const resize = () => collapse(query.matches);
@@ -442,7 +472,10 @@ function App() {
           />
           <aside
             onClick={(e) => {
-              if (narrow() && (e.target as Element).closest("button"))
+              if (
+                narrow() &&
+                (e.target as Element).closest("nav button, .open, .keys")
+              )
                 collapse(true);
             }}
           >
@@ -475,9 +508,35 @@ function App() {
               <Keyboard />
               Keyboard shortcuts
             </button>
+            {release && (
+              <div className="appUpdates">
+                <span>Current version: {release.version}</span>
+                {release.platform && (
+                  <>
+                    <span role="status">{updateStatus}</span>
+                    {available &&
+                      (release.platform === "android" ? (
+                        <a href={available.url}>Download update</a>
+                      ) : (
+                        <button
+                          onClick={() => openMacUpdate(available).catch(warn)}
+                        >
+                          Download update
+                        </button>
+                      ))}
+                    <button
+                      disabled={checking}
+                      onClick={() => void checkUpdates(release)}
+                    >
+                      Check for updates
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
             <footer>
               <ShieldCheck />
-              Offline mode
+              Offline viewer
             </footer>
           </aside>
         </>
@@ -508,6 +567,14 @@ function App() {
               <Plus />
             </IconButton>
           </div>
+          {collapsed && available && (
+            <IconButton
+              label={`Update available: ${available.version}`}
+              onClick={() => collapse(false)}
+            >
+              <Download className="blue" />
+            </IconButton>
+          )}
           <IconButton
             label={dark ? "Light mode" : "Dark mode"}
             onClick={() => {

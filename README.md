@@ -4,22 +4,28 @@ Open documents, images and e-books offline in one read-only viewer.
 
 ## Download Omnix
 
-[![Download for Mac](https://img.shields.io/badge/Download_for_Mac-Apple_Silicon-202632?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/1-DARK/Omnix/releases/download/v0.1.0/Omnix-macOS-Apple-Silicon.zip) [![Download for Android](https://img.shields.io/badge/Download_for_Android-APK-14734b?style=for-the-badge&logo=android&logoColor=white)](https://github.com/1-DARK/Omnix/releases/download/v0.1.1/Omnix-Android.apk)
+[![Download for Mac](https://img.shields.io/badge/Download_for_Mac-Apple_Silicon-202632?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/1-DARK/Omnix/releases/download/v0.1.2/Omnix-macOS-Apple-Silicon.zip) [![Download for Android](https://img.shields.io/badge/Download_for_Android-APK-14734b?style=for-the-badge&logo=android&logoColor=white)](https://github.com/1-DARK/Omnix/releases/download/v0.1.2/Omnix-Android.apk)
 
 | Platform | Installation and availability |
 | --- | --- |
-| [Mac 0.1.0 · Apple Silicon](https://github.com/1-DARK/Omnix/releases/download/v0.1.0/Omnix-macOS-Apple-Silicon.zip) | Unzip and move Omnix to Applications. This preview is ad hoc signed and has no Apple notarization. macOS may block launch. |
-| [Android 0.1.1 · APK](https://github.com/1-DARK/Omnix/releases/download/v0.1.1/Omnix-Android.apk) | Requires Android 8+ with a current Android System WebView. Uninstall the 0.1.0 preview first because the signing key changed. This resets Omnix settings and local app data. |
+| [Mac 0.1.2 · Apple Silicon](https://github.com/1-DARK/Omnix/releases/download/v0.1.2/Omnix-macOS-Apple-Silicon.zip) | Unzip and move Omnix to Applications. This build is ad hoc signed and not notarized; macOS may block launch. |
+| [Android 0.1.2 · APK](https://github.com/1-DARK/Omnix/releases/download/v0.1.2/Omnix-Android.apk) | Requires Android 8+ with a current Android System WebView. Install over 0.1.1 to keep your data. If you're still on 0.1.0, uninstall that preview first because the signing key changed; this clears its settings and local app data. |
 
-[Android release notes](https://github.com/1-DARK/Omnix/releases/tag/v0.1.1) · [Android SHA-256](https://github.com/1-DARK/Omnix/releases/download/v0.1.1/SHA256SUMS.txt)
-
-[Mac release notes](https://github.com/1-DARK/Omnix/releases/tag/v0.1.0) · [Mac SHA-256](https://github.com/1-DARK/Omnix/releases/download/v0.1.0/SHA256SUMS.txt)
+[Release notes](https://github.com/1-DARK/Omnix/releases/tag/v0.1.2) · [SHA-256 checksums](https://github.com/1-DARK/Omnix/releases/download/v0.1.2/SHA256SUMS.txt)
 
 **Open a PDF from WhatsApp**
 
 Download the PDF in the chat, tap it and choose **Omnix** if Android asks which app to use. You can also use **Share → Omnix**. If the sender does not identify the attachment as a PDF, save the file and select it using **Open files** in Omnix.
 
 The Android preview opens PDF, DOCX, CSV, text, Markdown, images, JSON, XML, YAML and EPUB through the system file picker. Reopen local files after restarting the app. Excel and ODS workbooks, presentations and legacy Office conversions require the desktop app.
+
+### App updates (0.1.2 and later)
+
+The sidebar shows the installed version. On Android and Apple Silicon Mac, Omnix checks public GitHub releases on startup and when you select **Check for updates**. Documents still open offline and aren’t sent to GitHub.
+
+**Download update** opens the official APK or ZIP in your browser. On Android, open the downloaded APK and confirm the update. On Mac, unzip the download and replace Omnix in Applications. Older builds must be updated manually once to get the update checker.
+
+To publish an update, bump the app version in `android/AndroidManifest.xml` (also increase `versionCode`) or in `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, as appropriate. Publish a stable GitHub release tagged `vX.Y.Z`, matching the packaged version, with `Omnix-Android.apk` and/or `Omnix-macOS-Apple-Silicon.zip` as release assets. Android updates must keep the same package ID and release signing key; preview builds signed with a temporary key cannot update an existing release install.
 
 ## Desktop viewer
 
@@ -40,7 +46,7 @@ Use `npm run tauri -- build` to package for the host platform. The bundle goes u
 
 ## Build the Android preview
 
-The Android app packages the web viewer in a native WebView with a document picker. It requests no Internet or broad storage permissions. Use the Android preview workflow in GitHub Actions, or run these commands with a JDK, Android SDK platform 35 and build tools 35.0.0 installed. Set `ANDROID_HOME` to the SDK directory.
+The Android app packages the web viewer in a native WebView with a document picker. It requests Internet permission for update checks, but no broad storage permissions. Use the Android preview workflow in GitHub Actions, or run these commands with a JDK, Android SDK platform 35 and build tools 35.0.0 installed. Set `ANDROID_HOME` to the SDK directory.
 
 ```sh
 npm ci
@@ -83,6 +89,7 @@ cargo test --manifest-path src-tauri/Cargo.toml -- --include-ignored
 npm run build
 npx playwright install chromium
 node tests/smoke.mjs
+node tests/updates.mjs
 ```
 
 The smoke test loads the production files directly through Playwright routing. To use an existing browser build, set CHROME_PATH or WEBKIT_PATH to its executable.

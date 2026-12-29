@@ -4,6 +4,9 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.Intent;
 import android.net.Uri;
+import android.content.pm.PackageManager;
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import android.database.Cursor;
 import android.provider.OpenableColumns;
 import android.widget.Toast;
@@ -25,6 +28,11 @@ public class MainActivity extends Activity {
 
     private static final String INDEX = "https://" + HOST + "/index.html";
     private static final String INBOX = "/incoming/";
+    private static final String RELEASES = "https://api.github.com/repos/1-DARK/Omnix/releases";
+    private static final String RELEASE_QUERY = RELEASES + "?per_page=100";
+    private static final String VERSION = "/_omnix/version.txt";
+    private static final String APK_UPDATE = "https://github\\.com/1-DARK/Omnix/releases/download/"
+        + "v(?:0|[1-9][0-9]{0,15})\\.(?:0|[1-9][0-9]{0,15})\\.(?:0|[1-9][0-9]{0,15})/Omnix-Android\\.apk";
     private final ConcurrentHashMap<String, Uri> incoming = new ConcurrentHashMap<>();
     private final ArrayList<String> waiting = new ArrayList<>();
     private boolean ready;
@@ -112,15 +120,31 @@ public class MainActivity extends Activity {
                 waiting.clear();
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (request.isForMainFrame() && request.hasGesture() && uri.toString().matches(APK_UPDATE)) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE));
+                    } catch (android.content.ActivityNotFoundException e) {
+                        Toast.makeText(MainActivity.this, "No browser available to download the update.", Toast.LENGTH_LONG).show();
+                    }
+                }
                 return true;
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 String path = uri.getPath();
+                // This is the only network request the document WebView can make.
+                if ("GET".equals(request.getMethod()) && !request.isForMainFrame() &&
+                        RELEASE_QUERY.equals(uri.toString())) return null;
                 if ("https".equals(uri.getScheme()) && HOST.equals(uri.getHost()) &&
                     path != null && path.startsWith("/") && !path.contains("..")) {
                     try {
                         if (path.startsWith(INBOX)) return openPdf(path);
+                        if (VERSION.equals(path)) {
+                            String version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+                            return new WebResourceResponse("text/plain", "UTF-8",
+                                new ByteArrayInputStream(version.getBytes(StandardCharsets.UTF_8)));
+                        }
                         String ext = path.substring(path.lastIndexOf('.') + 1);
                         String type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
                         switch (ext) {
@@ -135,9 +159,10 @@ public class MainActivity extends Activity {
                         return new WebResourceResponse(type, type.startsWith("text/") ? "UTF-8" : null,
                             200, "OK", Collections.singletonMap("Content-Security-Policy",
                             "default-src 'self' blob: data:; script-src 'self' 'wasm-unsafe-eval'; " +
-                            "style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'"),
+                            "style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; " +
+                            "connect-src 'self' blob: data: " + RELEASES),
                             getAssets().open(path.substring(1)));
-                    } catch (IOException ignored) { }
+                    } catch (IOException | PackageManager.NameNotFoundException ignored) { }
                 }
                 return new WebResourceResponse("text/plain", "UTF-8", 404, "Missing", null, null);
             }
