@@ -1,6 +1,23 @@
 # Omnix
 
-Omnix is a read-only desktop viewer built with Rust, Tauri 2, React, TypeScript, Zustand and Tailwind CSS. The interface uses local fonts and Lucide icons. Files open in separate tabs. Drop files on the window or choose **Open files**. The home screen offers bundled samples, recent files and bookmarks.
+Open documents, images and e-books offline in one read-only viewer.
+
+## Download Omnix 0.1.0
+
+[![Download for Mac](https://img.shields.io/badge/Download_for_Mac-Apple_Silicon-202632?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/1-DARK/Omnix/releases/download/v0.1.0/Omnix-macOS-Apple-Silicon.zip) [![Download for Android](https://img.shields.io/badge/Download_for_Android-APK-14734b?style=for-the-badge&logo=android&logoColor=white)](https://github.com/1-DARK/Omnix/releases/download/v0.1.0/Omnix-Android.apk)
+
+| Platform | Installation and availability |
+| --- | --- |
+| [Mac · Apple Silicon](https://github.com/1-DARK/Omnix/releases/download/v0.1.0/Omnix-macOS-Apple-Silicon.zip) | Unzip and move Omnix to Applications. This preview is ad hoc signed and has no Apple notarization. macOS may block launch. |
+| [Android 8+ · APK](https://github.com/1-DARK/Omnix/releases/download/v0.1.0/Omnix-Android.apk) | Open the APK on an Android device with an up-to-date Android System WebView. This preview uses a temporary signing key. Future versions may require uninstalling it first. |
+
+[Release notes](https://github.com/1-DARK/Omnix/releases/tag/v0.1.0) · [SHA-256 checksums](https://github.com/1-DARK/Omnix/releases/download/v0.1.0/SHA256SUMS.txt)
+
+The Android preview opens PDF, DOCX, CSV, text, Markdown, images, JSON, XML, YAML and EPUB through the system file picker. Reopen local files after restarting the app. Excel and ODS workbooks, presentations and legacy Office conversions require the desktop app.
+
+## Desktop viewer
+
+Omnix for desktop is built with Rust, Tauri 2, React, TypeScript, Zustand and Tailwind CSS. The interface uses local fonts and Lucide icons. Files open in separate tabs. Drop files on the window or choose **Open files**. The home screen offers bundled samples, recent files and bookmarks.
 
 ## Run locally
 
@@ -15,7 +32,19 @@ Use `npm run tauri -- build` to package for the host platform. The bundle goes u
 
 `npm run dev` starts a browser preview. The desktop build provides the Rust spreadsheet parsers, LibreOffice conversion, native picker and persistent file access. Browser file references last for one session.
 
-## Format support
+## Build the Android preview
+
+The Android app packages the web viewer in a native WebView with a document picker. It requests no Internet or broad storage permissions. Use the Android preview workflow in GitHub Actions, or run these commands with a JDK, Android SDK platform 35 and build tools 35.0.0 installed. Set `ANDROID_HOME` to the SDK directory.
+
+```sh
+npm ci
+npm run build
+bash android/build.sh
+```
+
+The build produces `Omnix-Android.apk` and verifies the signature. For repeatable signing, supply `OMNIX_KEYSTORE` and `OMNIX_PASSWORD` in the build environment. Keep signing material out of the repository.
+
+## Desktop format support
 
 | Formats | Preview |
 | --- | --- |
@@ -29,7 +58,7 @@ Use `npm run tauri -- build` to package for the host platform. The bundle goes u
 | PNG, JPEG, SVG, WebP, GIF | Webview image decoder. |
 | EPUB | EPUB.js chapter navigation with sanitized text. Embedded media and publisher styling are omitted. |
 
-LibreOffice is optional. The app checks the runtime variable `OMNIX_SOFFICE`, standard installation locations, an optional build-time `OMNIX_LOCAL_SOFFICE` executable path, then `soffice` on PATH. For a portable release leave the build-time variable unset. This machine's local build includes the path to the existing development copy as a fallback. No LibreOffice binaries are bundled.
+LibreOffice is optional. The app checks the runtime variable `OMNIX_SOFFICE`, standard installation locations, an optional build-time `OMNIX_LOCAL_SOFFICE` executable path, then `soffice` on PATH. For a portable release leave the build-time variable unset. No LibreOffice binaries are bundled.
 
 ## Storage and limits
 

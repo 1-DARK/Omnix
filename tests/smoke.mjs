@@ -76,6 +76,19 @@ try {
   await p.getByText("Trail a", { exact: true }).waitFor();
   await p.locator(".viewer:visible").getByTitle("Next page").click();
   await p.getByText("Trail b", { exact: true }).waitFor();
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.reload();
+  await p.waitForSelector(".phoneOnly");
+  await p.getByTitle("Toggle sidebar").click();
+  await p.locator("nav").getByText("Recent", { exact: true }).click();
+  await p.locator("aside").waitFor({ state: "hidden" });
+  await p.getByTitle("Toggle sidebar").click();
+  await p.locator("nav").getByText("Home", { exact: true }).click();
+  const chooser = p.waitForEvent("filechooser");
+  await p.locator(".drop").click();
+  await (await chooser).setFiles("public/examples/Field notes.md");
+  await p.locator(".article h1").getByText("Field notes").waitFor();
+  await p.screenshot({ path: "/tmp/omnix-phone.png" });
   console.log("Passed");
 } finally {
   await browser.close();
