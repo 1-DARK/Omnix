@@ -17,7 +17,7 @@ for action in VIEW SEND; do
   if [[ "$action" = VIEW ]]; then
     args+=(-d "$uri")
   else
-    args+=(--eu android.intent.extra.STREAM "$uri")
+    args+=(-d "$uri" --eu android.intent.extra.STREAM "$uri")
   fi
   adb shell am start -W "${args[@]}" | tee result.txt
   ! grep -q 'Error:' result.txt

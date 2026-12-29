@@ -5,7 +5,7 @@ import gfm from "remark-gfm";
 import DOMPurify from "dompurify";
 import Papa from "papaparse";
 import { category, type Tab } from "./files";
-import worker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import worker from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 export type Page = {
   label: string;
   draw: (host: HTMLElement) => Promise<void>;
@@ -74,7 +74,7 @@ export async function prepare(tab: Tab): Promise<DocumentView> {
     return { pages: sheets.flatMap(table) };
   }
   if (f === "pdf") {
-    const pdf = await import("pdfjs-dist");
+    const pdf = await import("pdfjs-dist/legacy/build/pdf.mjs");
     pdf.GlobalWorkerOptions.workerSrc = worker;
     const doc = await pdf.getDocument({
       data: data.slice(0),
