@@ -37,5 +37,5 @@ javac --release 8 -classpath "$platform" -d "$out/classes" android/tests/UpdateI
 sign "$out/instrumentation-aligned.apk" "$out/test.apk"
 adb install "$out/test.apk"
 adb shell appops set app.omnix.viewer REQUEST_INSTALL_PACKAGES allow
-adb shell am instrument -w app.omnix.updatecheck/.UpdateInstallTest | tee update-test.txt
+adb shell am instrument -w -r app.omnix.updatecheck/.UpdateInstallTest | tee update-test.txt
 grep -q '^INSTRUMENTATION_CODE: -1' update-test.txt
