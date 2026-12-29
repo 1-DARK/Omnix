@@ -2,16 +2,22 @@
 
 Open documents, images and e-books offline in one read-only viewer.
 
-## Download Omnix 0.1.0
+## Download Omnix
 
-[![Download for Mac](https://img.shields.io/badge/Download_for_Mac-Apple_Silicon-202632?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/1-DARK/Omnix/releases/download/v0.1.0/Omnix-macOS-Apple-Silicon.zip) [![Download for Android](https://img.shields.io/badge/Download_for_Android-APK-14734b?style=for-the-badge&logo=android&logoColor=white)](https://github.com/1-DARK/Omnix/releases/download/v0.1.0/Omnix-Android.apk)
+[![Download for Mac](https://img.shields.io/badge/Download_for_Mac-Apple_Silicon-202632?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/1-DARK/Omnix/releases/download/v0.1.0/Omnix-macOS-Apple-Silicon.zip) [![Download for Android](https://img.shields.io/badge/Download_for_Android-APK-14734b?style=for-the-badge&logo=android&logoColor=white)](https://github.com/1-DARK/Omnix/releases/download/v0.1.1/Omnix-Android.apk)
 
 | Platform | Installation and availability |
 | --- | --- |
-| [Mac · Apple Silicon](https://github.com/1-DARK/Omnix/releases/download/v0.1.0/Omnix-macOS-Apple-Silicon.zip) | Unzip and move Omnix to Applications. This preview is ad hoc signed and has no Apple notarization. macOS may block launch. |
-| [Android 8+ · APK](https://github.com/1-DARK/Omnix/releases/download/v0.1.0/Omnix-Android.apk) | Open the APK on an Android device with an up-to-date Android System WebView. This preview uses a temporary signing key. Future versions may require uninstalling it first. |
+| [Mac 0.1.0 · Apple Silicon](https://github.com/1-DARK/Omnix/releases/download/v0.1.0/Omnix-macOS-Apple-Silicon.zip) | Unzip and move Omnix to Applications. This preview is ad hoc signed and has no Apple notarization. macOS may block launch. |
+| [Android 0.1.1 · APK](https://github.com/1-DARK/Omnix/releases/download/v0.1.1/Omnix-Android.apk) | Requires Android 8+ with a current Android System WebView. Uninstall the 0.1.0 preview first because the signing key changed. This resets Omnix settings and local app data. |
 
-[Release notes](https://github.com/1-DARK/Omnix/releases/tag/v0.1.0) · [SHA-256 checksums](https://github.com/1-DARK/Omnix/releases/download/v0.1.0/SHA256SUMS.txt)
+[Android release notes](https://github.com/1-DARK/Omnix/releases/tag/v0.1.1) · [Android SHA-256](https://github.com/1-DARK/Omnix/releases/download/v0.1.1/SHA256SUMS.txt)
+
+[Mac release notes](https://github.com/1-DARK/Omnix/releases/tag/v0.1.0) · [Mac SHA-256](https://github.com/1-DARK/Omnix/releases/download/v0.1.0/SHA256SUMS.txt)
+
+**Open a PDF from WhatsApp**
+
+Download the PDF in the chat, tap it and choose **Omnix** if Android asks which app to use. You can also use **Share → Omnix**. If the sender does not identify the attachment as a PDF, save the file and select it using **Open files** in Omnix.
 
 The Android preview opens PDF, DOCX, CSV, text, Markdown, images, JSON, XML, YAML and EPUB through the system file picker. Reopen local files after restarting the app. Excel and ODS workbooks, presentations and legacy Office conversions require the desktop app.
 
