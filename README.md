@@ -5,7 +5,7 @@
   <p>Open documents, spreadsheets, images, and e-books in one read-only workspace.<br>No account needed. Your files stay on your device.</p>
   <p>
     <a href="https://github.com/1-DARK/Omnix/releases/download/v0.1.2/Omnix-macOS-Apple-Silicon.zip"><img alt="Download for Mac (Apple Silicon)" src="https://img.shields.io/badge/Download_for_Mac-Apple_Silicon-202632?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
-    <a href="https://github.com/1-DARK/Omnix/releases/download/v0.1.2/Omnix-Android.apk"><img alt="Download Android APK" src="https://img.shields.io/badge/Download_for_Android-APK-14734b?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+    <a href="https://github.com/1-DARK/Omnix/releases/download/v0.1.3/Omnix-Android.apk"><img alt="Download Android APK" src="https://img.shields.io/badge/Download_for_Android-APK-14734b?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   </p>
   <p><a href="#get-started">Get started</a> · <a href="#supported-formats">Supported formats</a> · <a href="#development">Development</a> · <a href="https://github.com/1-DARK/Omnix/releases">All releases</a></p>
   <img src="docs/images/omnix-desktop.webp" width="920" alt="Omnix displaying the bundled South Island guide PDF, with file tabs, a library sidebar, and page, zoom, and search controls">
@@ -19,18 +19,20 @@
 
 ## Get started
 
-**Current release: [v0.1.2](https://github.com/1-DARK/Omnix/releases/tag/v0.1.2)** · [SHA-256 checksums](https://github.com/1-DARK/Omnix/releases/download/v0.1.2/SHA256SUMS.txt)
+**Android [v0.1.3](https://github.com/1-DARK/Omnix/releases/tag/v0.1.3)** · [SHA-256](https://github.com/1-DARK/Omnix/releases/download/v0.1.3/SHA256SUMS.txt)
+
+**Mac [v0.1.2](https://github.com/1-DARK/Omnix/releases/tag/v0.1.2)** · [SHA-256](https://github.com/1-DARK/Omnix/releases/download/v0.1.2/SHA256SUMS.txt)
 
 | Platform | Install | Good to know |
 | --- | --- | --- |
 | **macOS · Apple Silicon** | Download the ZIP, unzip it, and move `Omnix.app` to Applications. | The app is ad hoc signed and not notarized. macOS may block launch. |
-| **Android · 8 or newer** | Download the APK, open it, and confirm installation. Use a current Android System WebView. | Install over `0.1.1` to keep app data. If you still have `0.1.0`, uninstall it first because the signing key changed. That clears the old app’s settings and local app data. |
+| **Android · 8 or newer** | Download the APK, open it, and confirm installation. Use a current Android System WebView. | Install over `0.1.1` or `0.1.2` to keep app data. If you still have `0.1.0`, uninstall it first because the signing key changed. That clears the old app’s settings and local app data. |
 
-**Open your first file:** Choose **Open files**, drop a file onto the desktop window, or try a bundled sample. On Android, tap a downloaded PDF in WhatsApp and choose **Omnix**, or use **Share → Omnix**. If Omnix doesn't appear, save the PDF and open it from the app’s file picker.
+**Open your first file:** Choose **Open files**, drop a file onto the desktop window, or try a bundled sample. On Android, tap a downloaded PDF or Word (`.docx`) file in WhatsApp and choose **Omnix**, or use **Share → Omnix**. Direct opening for Word files requires `0.1.3` or newer. If Omnix doesn't appear, save the document and open it from the app’s file picker.
 
 ### Stay up to date
 
-The sidebar shows your **current version**. Starting with `0.1.2`, Omnix checks GitHub on startup and when you select **Check for updates**. If a newer build is available, **Download update** opens the official APK or ZIP in your browser. Confirm the APK installation on Android, or replace the old app in Applications on Mac. If you're on an older build, install `0.1.2` manually once to get the checker.
+The sidebar shows your **current version**. Starting with `0.1.2`, Omnix checks GitHub on startup and when you select **Check for updates**. If a newer build is available, **Download update** opens the official APK or ZIP in your browser. Confirm the APK installation on Android, or replace the old app in Applications on Mac. If you're on a build older than `0.1.2`, install the latest download for your platform manually once to get the checker.
 
 ## Supported formats
 
