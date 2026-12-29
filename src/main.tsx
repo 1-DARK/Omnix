@@ -516,7 +516,9 @@ function App() {
                     <span role="status">{updateStatus}</span>
                     {available &&
                       (release.platform === "android" ? (
-                        <a href={available.url}>Download update</a>
+                        <a href={`/_omnix/update/${available.tag}`}>
+                          Update now
+                        </a>
                       ) : (
                         <button
                           onClick={() => openMacUpdate(available).catch(warn)}

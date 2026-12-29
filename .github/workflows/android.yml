@@ -20,6 +20,12 @@ jobs:
           node-version: 22
       - run: npm ci --no-audit --no-fund
       - run: npm run build
+      - name: Create temporary CI signing key
+        run: |
+          export OMNIX_KEYSTORE="$RUNNER_TEMP/omnix-ci.p12" OMNIX_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$OMNIX_PASSWORD"
+          keytool -genkeypair -keystore "$OMNIX_KEYSTORE" -storepass:env OMNIX_PASSWORD -alias omnix -keyalg RSA -keysize 3072 -validity 1 -dname 'CN=Omnix CI'
+          printf 'OMNIX_KEYSTORE=%s\nOMNIX_PASSWORD=%s\n' "$OMNIX_KEYSTORE" "$OMNIX_PASSWORD" >> "$GITHUB_ENV"
       - run: bash android/build.sh
       - uses: actions/upload-artifact@v4
         with:
@@ -31,7 +37,7 @@ jobs:
           name: unsigned-for-local-signing
           path: Omnix-unsigned.apk
           retention-days: 1
-      - name: Test PDF and DOCX intents in Android 16
+      - name: Test document intents and update installation in Android 16
         timeout-minutes: 8
         run: |
           set -eo pipefail
@@ -56,6 +62,7 @@ jobs:
           done
           adb shell getprop sys.boot_completed | grep 1
           bash -x android/test-pdf.sh
+          bash android/test-install-update.sh
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -65,3 +72,4 @@ jobs:
             emulator.log
             VIEW-*.png
             SEND-*.png
+            update-test.txt

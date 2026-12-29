@@ -5,7 +5,7 @@
   <p>Open documents, spreadsheets, images, and e-books in one read-only workspace.<br>No account needed. Your files stay on your device.</p>
   <p>
     <a href="https://github.com/1-DARK/Omnix/releases/download/v0.1.2/Omnix-macOS-Apple-Silicon.zip"><img alt="Download for Mac (Apple Silicon)" src="https://img.shields.io/badge/Download_for_Mac-Apple_Silicon-202632?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
-    <a href="https://github.com/1-DARK/Omnix/releases/download/v0.1.3/Omnix-Android.apk"><img alt="Download Android APK" src="https://img.shields.io/badge/Download_for_Android-APK-14734b?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+    <a href="https://github.com/1-DARK/Omnix/releases/download/v0.1.4/Omnix-Android.apk"><img alt="Download Android APK" src="https://img.shields.io/badge/Download_for_Android-APK-14734b?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   </p>
   <p><a href="#get-started">Get started</a> · <a href="#supported-formats">Supported formats</a> · <a href="#development">Development</a> · <a href="https://github.com/1-DARK/Omnix/releases">All releases</a></p>
   <img src="docs/images/omnix-desktop.webp" width="920" alt="Omnix displaying the bundled South Island guide PDF, with file tabs, a library sidebar, and page, zoom, and search controls">
@@ -13,26 +13,29 @@
 
 ## Why Omnix?
 
-- **Read offline.** Open local files without uploading them. Only the update checker needs an internet connection.
+- **Read offline.** Open local files without uploading them. Only checking for and downloading updates needs an internet connection.
 - **Switch between files in tabs.** Search supported documents, zoom in, or jump to the page you need without closing your other files.
 - **Pick up where you left off.** On desktop, recent files and bookmarks stay in a local library. Light and dark themes are built in.
 
 ## Get started
 
-**Android [v0.1.3](https://github.com/1-DARK/Omnix/releases/tag/v0.1.3)** · [SHA-256](https://github.com/1-DARK/Omnix/releases/download/v0.1.3/SHA256SUMS.txt)
+**Android [v0.1.4](https://github.com/1-DARK/Omnix/releases/tag/v0.1.4)** · [SHA-256](https://github.com/1-DARK/Omnix/releases/download/v0.1.4/SHA256SUMS.txt)
 
 **Mac [v0.1.2](https://github.com/1-DARK/Omnix/releases/tag/v0.1.2)** · [SHA-256](https://github.com/1-DARK/Omnix/releases/download/v0.1.2/SHA256SUMS.txt)
 
 | Platform | Install | Good to know |
 | --- | --- | --- |
 | **macOS · Apple Silicon** | Download the ZIP, unzip it, and move `Omnix.app` to Applications. | The app is ad hoc signed and not notarized. macOS may block launch. |
-| **Android · 8 or newer** | Download the APK, open it, and confirm installation. Use a current Android System WebView. | Install over `0.1.1` or `0.1.2` to keep app data. If you still have `0.1.0`, uninstall it first because the signing key changed. That clears the old app’s settings and local app data. |
+| **Android · 8 or newer** | Download the APK, open it, and confirm installation. Use a current Android System WebView. | Install over `0.1.1` or newer to keep app data. If you still have `0.1.0`, uninstall it first because the signing key changed. That clears the old app’s settings and local app data. |
 
 **Open your first file:** Choose **Open files**, drop a file onto the desktop window, or try a bundled sample. On Android, tap a downloaded PDF or Word (`.docx`) file in WhatsApp and choose **Omnix**, or use **Share → Omnix**. Direct opening for Word files requires `0.1.3` or newer. If Omnix doesn't appear, save the document and open it from the app’s file picker.
 
 ### Stay up to date
 
-The sidebar shows your **current version**. Starting with `0.1.2`, Omnix checks GitHub on startup and when you select **Check for updates**. If a newer build is available, **Download update** opens the official APK or ZIP in your browser. Confirm the APK installation on Android, or replace the old app in Applications on Mac. If you're on a build older than `0.1.2`, install the latest download for your platform manually once to get the checker.
+The sidebar shows your **current version**. Starting with `0.1.2`, Omnix checks GitHub on startup and when you select **Check for updates**.
+
+- **Android `0.1.4` and newer:** **Update now** downloads inside Omnix and opens the system installer without a browser. The first time, Android may ask you to enable **Allow from this source** for Omnix. Android still asks you to confirm each installation. If you're on an older Android build, download and install `0.1.4` manually once to get this flow.
+- **Apple Silicon Mac:** **Download update** opens the ZIP in your browser. Unzip it and replace the app in Applications.
 
 ## Supported formats
 

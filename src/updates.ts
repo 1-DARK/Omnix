@@ -11,7 +11,7 @@ const assets = {
 } as const;
 type Platform = keyof typeof assets;
 type AppRelease = { version: string; platform: Platform | null };
-export type Update = { version: string; tag: string; url: string };
+export type Update = { version: string; tag: string };
 
 export async function appRelease(): Promise<AppRelease | null> {
   if (desktop) return invoke<AppRelease>("app_release_info");
@@ -79,7 +79,7 @@ export async function findUpdate(app: AppRelease): Promise<Update | null> {
       )
     )
       continue;
-    result = { version, tag, url };
+    result = { version, tag };
     latest = parts;
   }
   return result;

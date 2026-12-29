@@ -69,10 +69,7 @@ try {
     .getByRole("button", { name: "Check for updates", exact: true })
     .click();
   await page.getByText("Omnix is up to date").waitFor();
-  assert.equal(
-    await page.getByRole("link", { name: "Download update" }).count(),
-    0,
-  );
+  assert.equal(await page.getByRole("link", { name: "Update now" }).count(), 0);
 
   response = [
     release("v0.10.0", apk, { prerelease: true }),
@@ -96,10 +93,8 @@ try {
     .click();
   await page.getByText("Version 0.1.10 is available").waitFor();
   assert.equal(
-    await page
-      .getByRole("link", { name: "Download update" })
-      .getAttribute("href"),
-    `${download}/v0.1.10/${apk}`,
+    await page.getByRole("link", { name: "Update now" }).getAttribute("href"),
+    "/_omnix/update/v0.1.10",
   );
   await page
     .getByRole("button", { name: "Close sidebar" })

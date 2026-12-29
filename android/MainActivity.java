@@ -25,6 +25,7 @@ public class MainActivity extends Activity {
     private static final int PICK = 41;
     private ValueCallback<Uri[]> pending;
     private WebView viewer;
+    private ApkUpdates updates;
 
     private static final String INDEX = "https://" + HOST + "/index.html";
     private static final String INBOX = "/incoming/";
@@ -33,8 +34,6 @@ public class MainActivity extends Activity {
     private static final String RELEASES = "https://api.github.com/repos/1-DARK/Omnix/releases";
     private static final String RELEASE_QUERY = RELEASES + "?per_page=100";
     private static final String VERSION = "/_omnix/version.txt";
-    private static final String APK_UPDATE = "https://github\\.com/1-DARK/Omnix/releases/download/"
-        + "v(?:0|[1-9][0-9]{0,15})\\.(?:0|[1-9][0-9]{0,15})\\.(?:0|[1-9][0-9]{0,15})/Omnix-Android\\.apk";
     private static final class IncomingDocument {
         final Uri uri;
         final String mime;
@@ -129,6 +128,7 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        updates = new ApkUpdates(this, saved);
         FrameLayout root = new FrameLayout(this);
         root.setFitsSystemWindows(true);
         viewer = new WebView(this);
@@ -148,13 +148,8 @@ public class MainActivity extends Activity {
                 waiting.clear();
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
-                Uri uri = request.getUrl();
-                if (request.isForMainFrame() && request.hasGesture() && uri.toString().matches(APK_UPDATE)) {
-                    try {
-                        startActivity(new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE));
-                    } catch (android.content.ActivityNotFoundException e) {
-                        Toast.makeText(MainActivity.this, "No browser available to download the update.", Toast.LENGTH_LONG).show();
-                    }
+                if (request.isForMainFrame() && request.hasGesture() && "GET".equals(request.getMethod())) {
+                    updates.open(request.getUrl());
                 }
                 return true;
             }
@@ -219,6 +214,10 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
+        if (code == ApkUpdates.INSTALL_SETTINGS) {
+            updates.onPermissionResult();
+            return;
+        }
         if (code != PICK || pending == null) return;
         ArrayList<Uri> chosen = new ArrayList<>();
         if (result == RESULT_OK && data != null) {
@@ -237,7 +236,23 @@ public class MainActivity extends Activity {
         if (uri != null && "content".equals(uri.getScheme())) chosen.add(uri);
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        updates.onResume();
+    }
+
+    @Override protected void onPause() {
+        updates.onPause();
+        super.onPause();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        updates.save(state);
+        super.onSaveInstanceState(state);
+    }
+
     @Override protected void onDestroy() {
+        updates.destroy();
         if (pending != null) pending.onReceiveValue(null);
         viewer.destroy();
         super.onDestroy();

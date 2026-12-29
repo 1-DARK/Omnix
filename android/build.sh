@@ -10,7 +10,7 @@ mkdir -p "$out"/{res/drawable-nodpi,classes,dex}
 cp src-tauri/icons/android/mipmap-xxxhdpi/ic_launcher.png "$out/res/drawable-nodpi/omnix.png"
 "$tools/aapt2" compile --dir "$out/res" -o "$out/res.zip"
 "$tools/aapt2" link -I "$platform" --manifest android/AndroidManifest.xml -A dist -o "$out/base.apk" "$out/res.zip"
-javac --release 8 -classpath "$platform" -d "$out/classes" android/MainActivity.java
+javac --release 8 -classpath "$platform" -d "$out/classes" android/*.java
 "$tools/d8" --lib "$platform" --min-api 26 --output "$out/dex" "$out"/classes/app/omnix/viewer/*.class
 (cd "$out/dex" && zip -q ../base.apk classes.dex)
 "$tools/zipalign" -f 4 "$out/base.apk" "$out/aligned.apk"
@@ -26,7 +26,7 @@ apk=Omnix-Android.apk
 grep "launchable-activity: name='app.omnix.viewer.MainActivity'" "$out/manifest.txt"
 unzip -tq "$apk"
 "$tools/aapt" dump xmltree "$apk" AndroidManifest.xml > "$out/tree.txt"
-for value in android.intent.action.VIEW android.intent.action.SEND application/pdf application/vnd.openxmlformats-officedocument.wordprocessingml.document android.intent.category.DEFAULT; do
+for value in android.intent.action.VIEW android.intent.action.SEND application/pdf application/vnd.openxmlformats-officedocument.wordprocessingml.document android.intent.category.DEFAULT android.permission.REQUEST_INSTALL_PACKAGES app.omnix.viewer.updates; do
     grep -F "$value" "$out/tree.txt"
 done
 cp "$out/aligned.apk" Omnix-unsigned.apk
