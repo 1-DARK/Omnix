@@ -125,3 +125,47 @@ export async function fullscreen() {
   } else if (document.fullscreenElement) await document.exitFullscreen();
   else await document.documentElement.requestFullscreen();
 }
+
+// Android hands us a one-use URL on the bundled app origin, never a filesystem path.
+async function incomingPdf(path: string) {
+  if (!/^\/incoming\/[a-f0-9-]{36}$/.test(path)) return;
+  const response = await fetch(path, { cache: "no-store" });
+  if (!response.ok || !response.body) {
+    throw Error(
+      "Cannot read this PDF. Download it first, then use Open files.",
+    );
+  }
+  const name =
+    decodeURIComponent(response.headers.get("X-Omnix-Name") || "")
+      .replace(/[\\/\x00-\x1f\u202a-\u202e\u2066-\u2069]/g, "_")
+      .trim()
+      .slice(0, 240) || "Document.pdf";
+  const reader = response.body.getReader();
+  const parts: BlobPart[] = [];
+  let size = 0;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > 128 * 1024 * 1024) {
+      await reader.cancel();
+      throw Error("Choose a PDF up to 128 MiB.");
+    }
+    parts.push(value);
+  }
+  const file = new File(parts, /\.pdf$/i.test(name) ? name : name + ".pdf", {
+    type: "application/pdf",
+  });
+  if (!(await file.slice(0, 1024).text()).includes("%PDF-"))
+    throw Error(
+      "No PDF data received. Download the file first, then use Open files.",
+    );
+  await load(path + "/" + file.name, file);
+}
+
+if (!desktop) {
+  window.addEventListener("omnix-pdf", (event) => {
+    const path = (event as CustomEvent).detail;
+    if (typeof path === "string") incomingPdf(path).catch(warn);
+  });
+}

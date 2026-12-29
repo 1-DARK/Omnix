@@ -25,3 +25,8 @@ apk=Omnix-Android.apk
 "$tools/aapt" dump badging "$apk" > "$out/manifest.txt"
 grep "launchable-activity: name='app.omnix.viewer.MainActivity'" "$out/manifest.txt"
 unzip -tq "$apk"
+"$tools/aapt" dump xmltree "$apk" AndroidManifest.xml > "$out/tree.txt"
+for value in android.intent.action.VIEW android.intent.action.SEND application/pdf android.intent.category.DEFAULT; do
+    grep -F "$value" "$out/tree.txt"
+done
+cp "$out/aligned.apk" Omnix-unsigned.apk

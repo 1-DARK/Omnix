@@ -25,3 +25,29 @@ jobs:
           name: Omnix-Android
           path: Omnix-Android.apk
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-for-local-signing
+          path: Omnix-unsigned.apk
+          retention-days: 1
+      - name: Test PDF intents in Android 16
+        timeout-minutes: 8
+        run: |
+          set -eo pipefail
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          image='system-images;android-36;google_apis;x86_64'
+          sdkmanager "emulator" "$image" >/dev/null
+          echo no | avdmanager create avd -n omnix -k "$image" --device pixel_6
+          sudo chgrp "$(id -gn)" /dev/kvm
+          emulator -avd omnix -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot > emulator.log 2>&1 &
+          timeout 240 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done'
+          bash -x android/test-pdf.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-check
+          path: |
+            screen.xml
+            emulator.log
+            VIEW.png
+            SEND.png
