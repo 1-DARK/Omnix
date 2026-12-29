@@ -197,9 +197,11 @@ function Library() {
         {section === "Home" && !query && (
           <button className="drop" onClick={pick}>
             <Artwork />
-            <b>Drop files here</b>
+            <b className="wideOnly">Drop files here</b>
+            <b className="phoneOnly">Open files</b>
             <span>
-              or <em>browse files</em> on your device
+              <span className="wideOnly">or </span>
+              <em>browse files</em> on your device
             </span>
           </button>
         )}
@@ -335,12 +337,19 @@ function Library() {
     </main>
   );
 }
+const narrow = () => matchMedia("(max-width: 620px)").matches;
 function App() {
   const { tabs, active, section, message } = useStore();
   const [dark, theme] = useState(localStorage.theme === "dark"),
-    [collapsed, collapse] = useState(false),
+    [collapsed, collapse] = useState(narrow),
     [drag, dragging] = useState(false);
   const help = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const query = matchMedia("(max-width: 620px)");
+    const resize = () => collapse(query.matches);
+    query.addEventListener("change", resize);
+    return () => query.removeEventListener("change", resize);
+  }, []);
   function files(list: FileList) {
     for (const f of list)
       load("browser/" + f.lastModified + "-" + f.size + "/" + f.name, f);
@@ -425,41 +434,53 @@ function App() {
         }}
       />
       {!collapsed && (
-        <aside>
-          <div className="brand">
-            <img src="/omnix.svg" />
-            Omnix
-          </div>
-          <button className="open" onClick={pick}>
-            <FolderOpen />
-            Open files<kbd>{mod} O</kbd>
-          </button>
-          <nav>
-            {sections.map((s, i) => {
-              const Icon = [Home, Clock3, Bookmark, ...icons][i];
-              return (
-                <div key={s}>
-                  {i === 3 && <h3>File types</h3>}
-                  <button
-                    className={!active && section === s ? "selected" : ""}
-                    onClick={() => set({ active: "", section: s })}
-                  >
-                    <Icon />
-                    {s}
-                  </button>
-                </div>
-              );
-            })}
-          </nav>
-          <button className="keys" onClick={() => help.current?.showModal()}>
-            <Keyboard />
-            Keyboard shortcuts
-          </button>
-          <footer>
-            <ShieldCheck />
-            Offline mode
-          </footer>
-        </aside>
+        <>
+          <button
+            className="scrim"
+            aria-label="Close sidebar"
+            onClick={() => collapse(true)}
+          />
+          <aside
+            onClick={(e) => {
+              if (narrow() && (e.target as Element).closest("button"))
+                collapse(true);
+            }}
+          >
+            <div className="brand">
+              <img src="/omnix.svg" />
+              Omnix
+            </div>
+            <button className="open" onClick={pick}>
+              <FolderOpen />
+              Open files<kbd>{mod} O</kbd>
+            </button>
+            <nav>
+              {sections.map((s, i) => {
+                const Icon = [Home, Clock3, Bookmark, ...icons][i];
+                return (
+                  <div key={s}>
+                    {i === 3 && <h3>File types</h3>}
+                    <button
+                      className={!active && section === s ? "selected" : ""}
+                      onClick={() => set({ active: "", section: s })}
+                    >
+                      <Icon />
+                      {s}
+                    </button>
+                  </div>
+                );
+              })}
+            </nav>
+            <button className="keys" onClick={() => help.current?.showModal()}>
+              <Keyboard />
+              Keyboard shortcuts
+            </button>
+            <footer>
+              <ShieldCheck />
+              Offline mode
+            </footer>
+          </aside>
+        </>
       )}
       <section className="workspace">
         <div className="bar">

@@ -1,0 +1,27 @@
+name: Android preview
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - android/**
+      - .github/workflows/android.yml
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: bash android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Omnix-Android
+          path: Omnix-Android.apk
+          if-no-files-found: error

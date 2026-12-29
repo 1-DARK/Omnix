@@ -8,3 +8,9 @@ public/standard_fonts/
 public/wasm/
 public/iccs/
 /Omnix.app/
+*.apk
+*.idsig
+*.p12
+*.keystore
+*.jks
+/release/
