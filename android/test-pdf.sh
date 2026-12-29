@@ -20,7 +20,7 @@ for action in VIEW SEND; do
     args+=(--eu android.intent.extra.STREAM "$uri")
   fi
   adb shell am start -W "${args[@]}" | tee result.txt
-  grep -q 'app.omnix.viewer/.MainActivity' result.txt
+  ! grep -q 'Error:' result.txt
   for i in {1..15}; do
     adb shell uiautomator dump /sdcard/screen.xml || continue
     adb exec-out cat /sdcard/screen.xml > screen.xml

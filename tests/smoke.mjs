@@ -89,6 +89,40 @@ try {
   await (await chooser).setFiles("public/examples/Field notes.md");
   await p.locator(".article h1").getByText("Field notes").waitFor();
   await p.screenshot({ path: "/tmp/omnix-phone.png" });
+  // Simulate the one-use handles sent by WebView on cold and warm opens.
+  await p.reload();
+  await p.route("**/incoming/*", (route) =>
+    route.request().url().endsWith("3")
+      ? route.fulfill({ status: 403, body: "" })
+      : route.fulfill({
+          path: "public/examples/South Island guide.pdf",
+          headers: { "X-Omnix-Name": encodeURIComponent("Résumé (1).PDF") },
+        }),
+  );
+  for (const id of [1, 2, 3]) {
+    await p.evaluate(
+      (id) =>
+        window.dispatchEvent(
+          new CustomEvent("omnix-pdf", {
+            detail: "/incoming/00000000-0000-4000-a000-00000000000" + id,
+          }),
+        ),
+      id,
+    );
+    if (id < 3) {
+      await p.locator(".viewer:visible canvas").waitFor();
+      await p.waitForFunction(
+        (count) => document.querySelectorAll(".viewer canvas").length === count,
+        id,
+      );
+      await p.locator(".tab.current").getByText("Résumé (1).PDF").waitFor();
+    }
+  }
+  await p
+    .locator(".toast")
+    .filter({ hasText: /Cannot read this PDF/ })
+    .waitFor();
+  console.log("PDF handoff, duplicate file names and expired grants passed");
   console.log("Passed");
 } finally {
   await browser.close();
