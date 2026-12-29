@@ -1,52 +1,85 @@
-# Omnix
+<div align="center">
+  <img src="public/omnix.svg" width="76" height="76" alt="Omnix logo">
+  <h1>Omnix</h1>
+  <p><strong>One viewer for the files you already have.</strong></p>
+  <p>Open documents, spreadsheets, images, and e-books in one read-only workspace.<br>No account needed. Your files stay on your device.</p>
+  <p>
+    <a href="https://github.com/1-DARK/Omnix/releases/download/v0.1.2/Omnix-macOS-Apple-Silicon.zip"><img alt="Download for Mac (Apple Silicon)" src="https://img.shields.io/badge/Download_for_Mac-Apple_Silicon-202632?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
+    <a href="https://github.com/1-DARK/Omnix/releases/download/v0.1.2/Omnix-Android.apk"><img alt="Download Android APK" src="https://img.shields.io/badge/Download_for_Android-APK-14734b?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+  </p>
+  <p><a href="#get-started">Get started</a> · <a href="#supported-formats">Supported formats</a> · <a href="#development">Development</a> · <a href="https://github.com/1-DARK/Omnix/releases">All releases</a></p>
+  <img src="docs/images/omnix-desktop.webp" width="920" alt="Omnix displaying the bundled South Island guide PDF, with file tabs, a library sidebar, and page, zoom, and search controls">
+</div>
 
-Open documents, images and e-books offline in one read-only viewer.
+## Why Omnix?
 
-## Download Omnix
+- **Read offline.** Open local files without uploading them. Only the update checker needs an internet connection.
+- **Switch between files in tabs.** Search supported documents, zoom in, or jump to the page you need without closing your other files.
+- **Pick up where you left off.** On desktop, recent files and bookmarks stay in a local library. Light and dark themes are built in.
 
-[![Download for Mac](https://img.shields.io/badge/Download_for_Mac-Apple_Silicon-202632?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/1-DARK/Omnix/releases/download/v0.1.2/Omnix-macOS-Apple-Silicon.zip) [![Download for Android](https://img.shields.io/badge/Download_for_Android-APK-14734b?style=for-the-badge&logo=android&logoColor=white)](https://github.com/1-DARK/Omnix/releases/download/v0.1.2/Omnix-Android.apk)
+## Get started
 
-| Platform | Installation and availability |
-| --- | --- |
-| [Mac 0.1.2 · Apple Silicon](https://github.com/1-DARK/Omnix/releases/download/v0.1.2/Omnix-macOS-Apple-Silicon.zip) | Unzip and move Omnix to Applications. This build is ad hoc signed and not notarized; macOS may block launch. |
-| [Android 0.1.2 · APK](https://github.com/1-DARK/Omnix/releases/download/v0.1.2/Omnix-Android.apk) | Requires Android 8+ with a current Android System WebView. Install over 0.1.1 to keep your data. If you're still on 0.1.0, uninstall that preview first because the signing key changed; this clears its settings and local app data. |
+**Current release: [v0.1.2](https://github.com/1-DARK/Omnix/releases/tag/v0.1.2)** · [SHA-256 checksums](https://github.com/1-DARK/Omnix/releases/download/v0.1.2/SHA256SUMS.txt)
 
-[Release notes](https://github.com/1-DARK/Omnix/releases/tag/v0.1.2) · [SHA-256 checksums](https://github.com/1-DARK/Omnix/releases/download/v0.1.2/SHA256SUMS.txt)
+| Platform | Install | Good to know |
+| --- | --- | --- |
+| **macOS · Apple Silicon** | Download the ZIP, unzip it, and move `Omnix.app` to Applications. | The app is ad hoc signed and not notarized. macOS may block launch. |
+| **Android · 8 or newer** | Download the APK, open it, and confirm installation. Use a current Android System WebView. | Install over `0.1.1` to keep app data. If you still have `0.1.0`, uninstall it first because the signing key changed. That clears the old app’s settings and local app data. |
 
-**Open a PDF from WhatsApp**
+**Open your first file:** Choose **Open files**, drop a file onto the desktop window, or try a bundled sample. On Android, tap a downloaded PDF in WhatsApp and choose **Omnix**, or use **Share → Omnix**. If Omnix doesn't appear, save the PDF and open it from the app’s file picker.
 
-Download the PDF in the chat, tap it and choose **Omnix** if Android asks which app to use. You can also use **Share → Omnix**. If the sender does not identify the attachment as a PDF, save the file and select it using **Open files** in Omnix.
+### Stay up to date
 
-The Android preview opens PDF, DOCX, CSV, text, Markdown, images, JSON, XML, YAML and EPUB through the system file picker. Reopen local files after restarting the app. Excel and ODS workbooks, presentations and legacy Office conversions require the desktop app.
+The sidebar shows your **current version**. Starting with `0.1.2`, Omnix checks GitHub on startup and when you select **Check for updates**. If a newer build is available, **Download update** opens the official APK or ZIP in your browser. Confirm the APK installation on Android, or replace the old app in Applications on Mac. If you're on an older build, install `0.1.2` manually once to get the checker.
 
-### App updates (0.1.2 and later)
+## Supported formats
 
-The sidebar shows the installed version. On Android and Apple Silicon Mac, Omnix checks public GitHub releases on startup and when you select **Check for updates**. Documents still open offline and aren’t sent to GitHub.
+| Type | macOS | Android |
+| --- | --- | --- |
+| Documents | PDF, DOCX, TXT, Markdown | PDF, DOCX, TXT, Markdown |
+| Spreadsheets | CSV, XLS, XLSX, ODS | CSV |
+| Presentations and legacy Office | DOC, RTF, ODT, PPT, PPTX, ODP with LibreOffice | — |
+| Images | PNG, JPEG, SVG, WebP, GIF | PNG, JPEG, SVG, WebP, GIF |
+| Structured data | JSON, XML, YAML | JSON, XML, YAML |
+| E-books | EPUB | EPUB |
 
-**Download update** opens the official APK or ZIP in your browser. On Android, open the downloaded APK and confirm the update. On Mac, unzip the download and replace Omnix in Applications. Older builds must be updated manually once to get the update checker.
+<details>
+<summary>Viewer behavior, privacy, and limits</summary>
 
-To publish an update, bump the app version in `android/AndroidManifest.xml` (also increase `versionCode`) or in `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, as appropriate. Publish a stable GitHub release tagged `vX.Y.Z`, matching the packaged version, with `Omnix-Android.apk` and/or `Omnix-macOS-Apple-Silicon.zip` as release assets. Android updates must keep the same package ID and release signing key; preview builds signed with a temporary key cannot update an existing release install.
+- PDF search and selection require a text layer; scanned pages aren’t OCR’d. DOCX page breaks depend on the source file. EPUB supports chapter navigation, without embedded media or publisher styling.
+- Spreadsheet previews show stored cell values, without charts, cell styling, or formula recalculation. Markdown does not load external images or links.
+- The desktop library stores file paths, sizes, timestamps, and bookmarks in a local SQLite database. It keeps 100 recent entries plus bookmarks. Removing an entry doesn’t delete the original file. Android and browser users may need to reopen files after restarting.
+- Files are limited to 128 MiB, spreadsheet previews to 500,000 cells, and Office conversions to 90 seconds. Use trusted files. Editing, annotations, and password prompts aren't supported.
+- **Keyboard shortcuts** in the desktop sidebar lists the full set. Use arrow keys for page navigation and Enter or Shift+Enter to move between search matches. Result counts are for the visible page.
 
-## Desktop viewer
+</details>
 
-Omnix for desktop is built with Rust, Tauri 2, React, TypeScript, Zustand and Tailwind CSS. The interface uses local fonts and Lucide icons. Files open in separate tabs. Drop files on the window or choose **Open files**. The home screen offers bundled samples, recent files and bookmarks.
+## Development
 
-## Run locally
+The desktop app uses **Tauri 2, Rust, React, TypeScript, Zustand, and Tailwind CSS**. Android runs the same viewer in a native WebView with a system file picker. The browser preview runs without native file access or the desktop Office and spreadsheet features.
 
-Install Node.js 22.12 or newer, Rust stable, and the native build dependencies for Tauri on your OS. From this directory run
+### Run on desktop
+
+Install Node.js 22.12 or newer, stable Rust, and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your platform.
 
 ```sh
 npm ci
-npm run desktop
+npm run desktop       # Native app
+npm run dev           # Browser preview
 ```
 
-Use `npm run tauri -- build` to package for the host platform. The bundle goes under `src-tauri/target/release/bundle`. The local Apple Silicon build has no Developer ID signature or notarization. Intel macOS, Windows and Linux still need platform testing.
+Run `npm run tauri -- build` to package for the host platform. Bundles go in `src-tauri/target/release/bundle`. Intel macOS, Windows, and Linux still need platform testing.
 
-`npm run dev` starts a browser preview. The desktop build provides the Rust spreadsheet parsers, LibreOffice conversion, native picker and persistent file access. Browser file references last for one session.
+<details>
+<summary>LibreOffice configuration</summary>
 
-## Build the Android preview
+LibreOffice is optional and not bundled. Omnix looks for `OMNIX_SOFFICE` at runtime, then standard installation locations, an optional build-time `OMNIX_LOCAL_SOFFICE` path, and finally `soffice` on `PATH`. Leave the build-time variable unset for portable releases. Office previews convert to a temporary PDF using a separate LibreOffice profile.
 
-The Android app packages the web viewer in a native WebView with a document picker. It requests Internet permission for update checks, but no broad storage permissions. Use the Android preview workflow in GitHub Actions, or run these commands with a JDK, Android SDK platform 35 and build tools 35.0.0 installed. Set `ANDROID_HOME` to the SDK directory.
+</details>
+
+### Build for Android
+
+Install a JDK, Android SDK platform 35, and build tools 35.0.0. Set `ANDROID_HOME` to the SDK directory.
 
 ```sh
 npm ci
@@ -54,46 +87,29 @@ npm run build
 bash android/build.sh
 ```
 
-The build produces `Omnix-Android.apk` and verifies the signature. For repeatable signing, supply `OMNIX_KEYSTORE` and `OMNIX_PASSWORD` in the build environment. Keep signing material out of the repository.
+The script builds `Omnix-Android.apk` and verifies its signature. Set `OMNIX_KEYSTORE` and `OMNIX_PASSWORD` in the build environment for release signing. Keep signing files and credentials out of the repository. The app requests internet access for update checks, but no broad storage permissions.
 
-## Desktop format support
+<details>
+<summary>Tests, publishing, and adding formats</summary>
 
-| Formats | Preview |
-| --- | --- |
-| PDF | PDF.js with local worker, fonts and character maps. Text selection and search require embedded text. |
-| DOCX | docx-preview in a shadow root. Page breaks depend on the source file. |
-| DOC, RTF, ODT, PPT, PPTX, ODP | LibreOffice converts a temporary static PDF using a separate profile. |
-| XLS, XLSX, ODS | Calamine reads stored cell values. Use the page selector to change sheets or row ranges. Charts, cell styles and formula recalculation are omitted. |
-| CSV | Rust csv reader. Bundled examples and browser previews use Papa Parse. |
-| TXT, Markdown | UTF-8 plain text and GitHub-flavored Markdown. External images and links are disabled. |
-| JSON, XML, YAML | Read-only syntax highlighting with Highlight.js. |
-| PNG, JPEG, SVG, WebP, GIF | Webview image decoder. |
-| EPUB | EPUB.js chapter navigation with sanitized text. Embedded media and publisher styling are omitted. |
-
-LibreOffice is optional. The app checks the runtime variable `OMNIX_SOFFICE`, standard installation locations, an optional build-time `OMNIX_LOCAL_SOFFICE` executable path, then `soffice` on PATH. For a portable release leave the build-time variable unset. No LibreOffice binaries are bundled.
-
-## Storage and limits
-
-The desktop app records local paths, sizes, timestamps and bookmarks in `library.sqlite` under the Tauri application data directory. The library retains the latest 100 entries plus bookmarked files. Removing an entry leaves the original file untouched. Display preferences and sample metadata use webview local storage. No cloud service or account is required.
-
-The prototype accepts files up to 128 MiB, limits spreadsheet previews to 500,000 cells and times out conversions after 90 seconds. Several renderers decompress files in memory. Use trusted documents during testing. Password prompts, OCR, annotations, editing and other advanced tools are outside this MVP.
-
-Use **Keyboard shortcuts** in the sidebar for the full list. Arrow keys change pages. Enter and Shift+Enter move between matches. Search counts are local to the visible page, with matching pages marked in the selector. Text split across separate formatting spans may be missed.
-
-## Tests
+**Tests**
 
 ```sh
 cargo test --manifest-path src-tauri/Cargo.toml
-# Include the PowerPoint and RTF checks when LibreOffice is installed
-cargo test --manifest-path src-tauri/Cargo.toml -- --include-ignored
 npm run build
 npx playwright install chromium
 node tests/smoke.mjs
 node tests/updates.mjs
 ```
 
-The smoke test loads the production files directly through Playwright routing. To use an existing browser build, set CHROME_PATH or WEBKIT_PATH to its executable.
+To include the LibreOffice tests, append `-- --include-ignored` to the Cargo command. Set `CHROME_PATH` to use an existing Chromium executable; the viewer smoke test also accepts `WEBKIT_PATH`.
 
-## Extending support
+**Publishing**
 
-Register extensions in `src/files.ts` and the Rust dispatcher in `src-tauri/src/main.rs`. Add a renderer in `src/render.tsx` returning a DocumentView with labeled pages, a draw function and optional text extraction and cleanup. The shared controls in `src/Viewer.tsx` handle search, zoom, navigation and bookmarks.
+Bump the Android version in `android/AndroidManifest.xml` (both `versionName` and `versionCode`) or the Mac version in `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`. Publish a stable GitHub release tagged `vX.Y.Z` that matches the packaged version. Attach `Omnix-Android.apk` and/or `Omnix-macOS-Apple-Silicon.zip`, plus checksums. Keep the same Android package ID and release signing key for in-place updates.
+
+**Adding a format**
+
+Register extensions in `src/files.ts` and, where applicable, the Rust dispatcher in `src-tauri/src/main.rs`. Add the renderer in `src/render.tsx`. `src/Viewer.tsx` provides the shared search, zoom, navigation, and bookmark controls.
+
+</details>
