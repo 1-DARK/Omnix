@@ -1,0 +1,10 @@
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+.DS_Store
+public/cmaps/
+public/standard_fonts/
+public/wasm/
+public/iccs/
+/Omnix.app/

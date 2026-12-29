@@ -1,0 +1,127 @@
+import { create } from "zustand";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import examples from "./examples.json";
+export const desktop = isTauri();
+export const groups: Record<string, string[]> = {
+  Documents: ["pdf", "docx", "doc", "txt", "rtf", "odt"],
+  Spreadsheets: ["xlsx", "xls", "csv", "ods"],
+  Presentations: ["pptx", "ppt", "odp"],
+  Images: ["png", "jpg", "jpeg", "svg", "webp", "gif"],
+  "Developer files": ["json", "xml", "md", "markdown", "yaml", "yml"],
+  "E-books": ["epub"],
+};
+export const legacy = ["pptx", "ppt", "odp", "odt", "rtf", "doc"];
+export const nameOf = (p: string) => p.split(/[\\/]/).pop()!;
+export const ext = (p: string) => nameOf(p).split(".").pop()!.toLowerCase();
+export const category = (p: string) =>
+  Object.keys(groups).find((k) => groups[k].includes(ext(p)));
+export type Entry = {
+  path: string;
+  size: number;
+  opened?: number;
+  star?: boolean;
+};
+export type Tab = {
+  path: string;
+  data?: ArrayBuffer;
+  error?: string;
+  engine: string;
+};
+export const samples: Entry[] = examples;
+const local = () =>
+  JSON.parse(localStorage.getItem("examples") || "[]") as Entry[];
+export const useStore = create<{
+  tabs: Tab[];
+  active: string;
+  section: string;
+  rows: Entry[];
+  message: string;
+}>(() => ({ tabs: [], active: "", section: "Home", rows: [], message: "" }));
+export const set = useStore.setState;
+const get = useStore.getState;
+export const warn = (e: unknown) => set({ message: String(e) });
+export async function refresh() {
+  const records = desktop ? await invoke<Entry[]>("history") : [];
+  set({ rows: [...records, ...local()].sort((a, b) => b.opened! - a.opened!) });
+}
+export async function change(entry: Entry, star?: boolean) {
+  if (!desktop || samples.some((s) => s.path === entry.path)) {
+    const rest = local().filter((r) => r.path !== entry.path);
+    if (star !== undefined)
+      rest.unshift({ ...entry, opened: entry.opened || Date.now(), star });
+    localStorage.setItem("examples", JSON.stringify(rest));
+  } else await invoke("update", { path: entry.path, star: star ?? null });
+  await refresh();
+}
+export function close(path: string) {
+  const { tabs, active } = get(),
+    idx = tabs.findIndex((t) => t.path === path);
+  const left = tabs.filter((t) => t.path !== path);
+  set({
+    tabs: left,
+    active: active === path ? (left[idx] || left[idx - 1])?.path || "" : active,
+  });
+}
+const sessionFiles = new Map<string, File>();
+export async function load(path: string, file?: File) {
+  if (file) sessionFiles.set(path, file);
+  else file = sessionFiles.get(path);
+  if (get().tabs.some((t) => t.path === path)) {
+    set({ active: path });
+    return;
+  }
+  const sample = samples.find((s) => s.path === path);
+  const native = desktop && !sample;
+  const format = ext(path);
+  const tab: Tab = {
+    path,
+    engine: legacy.includes(format)
+      ? "pdf"
+      : native && category(path) === "Spreadsheets"
+        ? "sheet"
+        : format,
+  };
+  set((s) => ({ tabs: [...s.tabs, tab], active: path, message: "" }));
+  const finish = (result: Partial<Tab>) =>
+    set((s) => ({
+      tabs: s.tabs.map((t) => (t === tab ? { ...tab, ...result } : t)),
+    }));
+  try {
+    if (!category(path)) throw Error("This format is not supported.");
+    if (!native && [...legacy, "xlsx", "xls", "ods"].includes(format))
+      throw Error("Open this file in the Omnix desktop app.");
+    if (file && file.size > 128 * 1024 * 1024)
+      throw Error("Choose a file up to 128 MiB.");
+    let data: ArrayBuffer;
+    if (sample) {
+      const res = await fetch("/" + path);
+      if (!res.ok) throw Error("Sample unavailable");
+      data = await res.arrayBuffer();
+    } else if (file) data = await file.arrayBuffer();
+    else data = await invoke<ArrayBuffer>("read_file", { path });
+    finish({ data });
+    if (native) await refresh();
+    else
+      await change(
+        { ...sample, path, size: data.byteLength, opened: Date.now() },
+        get().rows.find((r) => r.path === path)?.star || false,
+      );
+  } catch (e) {
+    finish({ error: String(e) });
+  }
+}
+export function pick() {
+  if (desktop)
+    invoke<string[]>("pick")
+      .then((paths) => paths.forEach((p) => load(p)))
+      .catch(warn);
+  else document.getElementById("picker")!.click();
+}
+export async function fullscreen() {
+  if (desktop) {
+    const w = getCurrentWindow();
+    await w.setFullscreen(!(await w.isFullscreen()));
+  } else if (document.fullscreenElement) await document.exitFullscreen();
+  else await document.documentElement.requestFullscreen();
+}

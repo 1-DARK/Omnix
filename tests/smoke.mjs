@@ -1,0 +1,82 @@
+import { chromium, webkit } from "playwright";
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+const browser = await (process.env.WEBKIT_PATH ? webkit : chromium).launch({
+  executablePath: process.env.WEBKIT_PATH || process.env.CHROME_PATH,
+});
+try {
+  const p = await browser.newPage({ viewport: { width: 1180, height: 800 } });
+  p.setDefaultTimeout(8000);
+  p.on("pageerror", console.error);
+  p.on("console", (m) => {
+    if (m.type() === "error") console.error(m.text());
+  });
+  await p.route("**/*", (route) => {
+    const u = new URL(route.request().url());
+    if (["blob:", "data:"].includes(u.protocol)) return route.continue();
+    if (u.host !== "localhost") return route.abort();
+    return route.fulfill({
+      path:
+        "dist" +
+        (u.pathname === "/" ? "/index.html" : decodeURIComponent(u.pathname)),
+    });
+  });
+  await p.goto("http://localhost/");
+  await p.waitForSelector(".drop");
+  await p.evaluate(() => document.fonts.ready);
+  await p.screenshot({ path: "/tmp/omnix-home.png" });
+  for (const item of JSON.parse(readFileSync("src/examples.json"))) {
+    await p.locator('.row[title="' + item.path + '"]').click();
+    try {
+      await p.waitForSelector(".viewer:visible .mount:visible");
+    } catch (e) {
+      console.log(await p.locator("body").innerText());
+      throw e;
+    }
+    console.log("Opened", item.path);
+    if (item.path.endsWith(".pdf")) {
+      await p.locator("#search").fill("hanging");
+      await p.waitForSelector(".textLayer mark");
+      assert.equal(await p.locator("select").inputValue(), "1");
+      await p.getByTitle("Zoom in").click();
+      await p.getByText("110%").waitFor();
+    }
+    if (item.path.endsWith(".docx"))
+      await p.getByText("Travel brief", { exact: true }).waitFor();
+    await p.getByTitle("Close tab").click();
+    await p.evaluate(() => {
+      localStorage.removeItem("examples");
+    });
+    await p.reload();
+  }
+  await p.setViewportSize({ width: 720, height: 540 });
+  await p.getByTitle("Dark mode").click();
+  await p.screenshot({ path: "/tmp/omnix-small.png" });
+  await p.getByTitle("Grid view").click();
+  await p.locator(".cards .row").first().click();
+  await p.waitForSelector("canvas");
+  await p.getByTitle("Toggle bookmark").click();
+  await p.getByText("Bookmarks", { exact: true }).first().click();
+  await p.locator(".cards .item").waitFor();
+  await p.locator("#picker").setInputFiles([
+    {
+      name: "a.json",
+      mimeType: "application/json",
+      buffer: Buffer.from('{"test":2}'),
+    },
+    {
+      name: "b.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("hello there"),
+    },
+  ]);
+  await p.getByText("hello there").waitFor();
+  assert.equal(await p.locator(".tab").count(), 4);
+  await p.locator("#picker").setInputFiles("tests/fixtures/book.epub");
+  await p.getByText("Trail a", { exact: true }).waitFor();
+  await p.locator(".viewer:visible").getByTitle("Next page").click();
+  await p.getByText("Trail b", { exact: true }).waitFor();
+  console.log("Passed");
+} finally {
+  await browser.close();
+}
