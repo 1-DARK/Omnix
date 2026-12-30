@@ -109,10 +109,11 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
       { distance: number; level: number; x: number; y: number } | undefined;
     const start = (event: TouchEvent) => {
       pinch = undefined;
-      if (event.touches.length !== 2 || !event.cancelable) return;
+      if (event.touches.length !== 2) return;
       const { distance, x, y } = pinchPoints(event.touches);
       if (distance <= 0) return;
-      event.preventDefault();
+      // Android WebView can send a non-cancelable touchstart even when touchmove is cancelable.
+      if (event.cancelable) event.preventDefault();
       const level = appliedZoom.current;
       const rect = host.getBoundingClientRect();
       pinch = {
