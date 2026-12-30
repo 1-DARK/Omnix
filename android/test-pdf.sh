@@ -8,11 +8,14 @@ adb shell wm dismiss-keyguard
 check_document() {
   local action="$1" format="$2" mime="$3" file="$4" expected="$5"
   local name="External-$action.$format" collection=content://media/external/downloads id uri
-  adb shell content insert --uri "$collection" --bind "_display_name:s:$name" --bind "mime_type:s:$mime"
-  id=$(adb shell content query --uri "$collection" --projection _id:_display_name | grep -F "$name" | sed -E 's/.*_id=([0-9]+).*/\1/' | tail -1)
+  # Pending entries aren't rescanned or removed while the fixture is empty.
+  adb shell content insert --uri "$collection" --bind "_display_name:s:$name" --bind "mime_type:s:$mime" --bind is_pending:i:1
+  id=$(adb shell content query --uri "$collection?includePending=1" --projection _id:_display_name | grep -F "$name" | sed -E 's/.*_id=([0-9]+).*/\1/' | tail -1)
   [[ "$id" =~ ^[0-9]+$ ]]
   uri="$collection/$id"
   adb shell -T content write --uri "$uri" < "$file"
+  adb shell content update --uri "$uri" --bind is_pending:i:0
+  adb shell -T content read --uri "$uri" | cmp "$file" -
   local args=(-a "android.intent.action.$action" -t "$mime" -p app.omnix.viewer)
   if [[ "$action" = VIEW ]]; then
     args+=(-c android.intent.category.DEFAULT)
