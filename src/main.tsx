@@ -14,6 +14,7 @@ import {
   FolderOpen,
   Plus,
   PanelLeft,
+  Menu,
   Moon,
   Sun,
   Maximize,
@@ -175,9 +176,31 @@ function Library() {
   return (
     <main className="library">
       <div className="wrap">
-        <header>
+        {sections.indexOf(section) < 3 && (
+          <div
+            className="libraryTabs phoneOnly"
+            role="group"
+            aria-label="Library"
+          >
+            {["Recent", "Bookmarks"].map((label) => (
+              <button
+                key={label}
+                aria-pressed={
+                  section === label ||
+                  (section === "Home" && label === "Recent")
+                }
+                onClick={() =>
+                  set({ section: label === "Recent" ? "Home" : label })
+                }
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        <header className="libraryHead">
           <h1>{section}</h1>
-          <label className="search">
+          <label className={"search" + (!rows.length ? " wideOnly" : "")}>
             <Search />
             <input
               id="search"
@@ -186,7 +209,7 @@ function Library() {
               onChange={(e) => search(e.target.value)}
             />
             {query ? (
-              <button onClick={() => search("")}>
+              <button aria-label="Clear search" onClick={() => search("")}>
                 <X />
               </button>
             ) : (
@@ -195,18 +218,30 @@ function Library() {
           </label>
         </header>
         {section === "Home" && !query && (
-          <button className="drop" onClick={pick}>
+          <button className="drop wideOnly" onClick={pick}>
             <Artwork />
-            <b className="wideOnly">Drop files here</b>
-            <b className="phoneOnly">Open files</b>
+            <b>Drop files here</b>
             <span>
-              <span className="wideOnly">or </span>
-              <em>browse files</em> on your device
+              or <em>browse files</em> on your device
             </span>
           </button>
         )}
-        <header className="sub">
-          <h2>
+        <header className={"sub" + (list.length ? "" : " wideOnly")}>
+          <select
+            className="phoneOnly sortFiles"
+            aria-label="Sort files"
+            value={sort}
+            onChange={(e) => {
+              order(e.target.value);
+              reverse(e.target.value !== "Size");
+            }}
+          >
+            <option value="">Last opened</option>
+            <option value="Name">Name</option>
+            <option value="Size">Largest first</option>
+            <option value="Type">File type</option>
+          </select>
+          <h2 className="wideOnly">
             {query
               ? "Search results"
               : section === "Home"
@@ -237,18 +272,55 @@ function Library() {
           </div>
         </header>
         {!list.length ? (
-          <div className="empty">
-            <FileSearch />
-            {query
-              ? "No matching files"
-              : section === "Bookmarks"
-                ? "Bookmark a file to find it here."
-                : "Open a file to see it here."}
+          <div className="empty libraryEmpty">
+            <FileSearch className="wideOnly" />
+            <span className="wideOnly">
+              {query
+                ? "No matching files"
+                : section === "Bookmarks"
+                  ? "Bookmark a file to find it here."
+                  : "Open a file to see it here."}
+            </span>
+            <div className="phoneOnly start">
+              {query ? (
+                <FileSearch />
+              ) : section === "Bookmarks" ? (
+                <Bookmark />
+              ) : (
+                <img src="/library.svg" alt="" />
+              )}
+              <h2>
+                {query
+                  ? "No matching files"
+                  : section === "Bookmarks"
+                    ? "No bookmarks yet"
+                    : sections.indexOf(section) < 3
+                      ? "No recent files"
+                      : `No ${section.toLowerCase()} yet`}
+              </h2>
+              <p>
+                {query
+                  ? "Try another file name."
+                  : section === "Bookmarks"
+                    ? "Tap the bookmark icon on a file to keep it here."
+                    : "Open a file from your device to read it offline."}
+              </p>
+              {query ? (
+                <button className="mobileOpen" onClick={() => search("")}>
+                  Clear search
+                </button>
+              ) : (
+                <button className="mobileOpen" onClick={pick}>
+                  <FolderOpen />
+                  Open files
+                </button>
+              )}
+            </div>
           </div>
         ) : (
           <div className={grid ? "cards" : "table"}>
             {!grid && (
-              <div className="row labels">
+              <div className="row labels wideOnly">
                 {["Name", "Type", "Size", "Last opened"].map((s) => (
                   <button
                     key={s}
@@ -272,7 +344,14 @@ function Library() {
                 >
                   <span>
                     <FileIcon path={r.path} />
-                    <b>{nameOf(r.path)}</b>
+                    <span className="fileName">
+                      <b>{nameOf(r.path)}</b>
+                      <small className="phoneOnly">
+                        {size(r.size)}
+                        {r.opened &&
+                          ` · ${new Date(r.opened).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`}
+                      </small>
+                    </span>
                   </span>
                   <span>{ext(r.path).toUpperCase()}</span>
                   <span>{size(r.size)}</span>
@@ -309,6 +388,12 @@ function Library() {
           </div>
         )}
       </div>
+      {!!list.length && (
+        <button className="phoneOnly mobileOpen floatingOpen" onClick={pick}>
+          <FolderOpen />
+          Open files
+        </button>
+      )}
     </main>
   );
 }
@@ -514,14 +599,21 @@ function App() {
         </>
       )}
       <section className="workspace">
-        <div className="bar">
+        <div className={"bar" + (!active ? " browsing" : "")}>
           <IconButton
             label="Toggle sidebar"
             onClick={() => collapse(!collapsed)}
           >
-            <PanelLeft />
+            <PanelLeft className="wideOnly" />
+            <Menu className="phoneOnly" />
           </IconButton>
-          <div className="tabs">
+          {!active && (
+            <div className="phoneOnly wordmark">
+              <img src="/omnix.svg" alt="" />
+              Omnix
+            </div>
+          )}
+          <div className={"tabs" + (!tabs.length ? " wideOnly" : "")}>
             {["", ...tabs.map((t) => t.path)].map((p) => (
               <div key={p} className={"tab " + (p === active ? "current" : "")}>
                 <button onClick={() => set({ active: p })}>

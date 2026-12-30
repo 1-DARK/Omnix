@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 252 178" fill="none">
+  <defs>
+    <linearGradient id="front" x1=".35" y1="0" x2=".55" y2="1">
+      <stop stop-color="#699aff"/><stop offset="1" stop-color="#3263ea"/>
+    </linearGradient>
+    <linearGradient id="sheet" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#fff"/><stop offset="1" stop-color="#d9e6ff"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="126" cy="158" rx="94" ry="7" fill="#5274cf" opacity=".13"/>
+  <path d="M45 145 36 64Q34 51 46 51h44q5 0 9 4l10 10h91q12 0 11 12l-8 68q-1 12-13 12H58q-12 0-13-12" fill="#254cbe"/>
+  <g transform="rotate(-13 100 85)">
+    <rect x="62" y="28" width="82" height="103" rx="7" fill="url(#sheet)" stroke="#c4d5f9"/>
+    <rect x="72" y="39" width="62" height="43" rx="3" fill="#bcdcff"/>
+    <circle cx="87" cy="51" r="6" fill="#fff2b3"/>
+    <path d="m72 72 19-14 26 24H75q-3 0-3-3" fill="#769bf0"/>
+    <path d="m89 82 30-29 15 14v12q0 3-3 3" fill="#466bd3"/>
+  </g>
+  <g transform="rotate(10 155 75)">
+    <path d="M119 20h52l19 19v85h-78V27q0-7 7-7Z" fill="url(#sheet)" stroke="#c4d5f9"/>
+    <path d="M171 20v13q0 6 6 6h13" fill="#b3caf8"/>
+    <path d="M125 41h25" stroke="#4c74de" stroke-width="5" stroke-linecap="round"/>
+    <path d="M125 55h47m-47 10h51m-51 10h34" stroke="#b4c8ef" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <path d="M44 145 32 94q-3-12 10-12h65q6 0 10 4l8 7h84q13 0 10 12l-11 40q-3 13-16 13H60q-13 0-16-13Z" fill="url(#front)"/>
+  <path d="M34 88q2-5 9-5h64q6 0 10 4l8 7h84q7 0 9 5" stroke="#b1d7ff" stroke-width="1.6"/>
+  <path d="m109 119 17-9 17 9-17 9Z" fill="white"/>
+  <path d="m109 126 4-2 13 7 13-7 4 2-17 9Z" fill="#fff" opacity=".75"/>
+  <path d="m109 133 4-2 13 7 13-7 4 2-17 9Z" fill="#fff" opacity=".5"/>
+</svg>

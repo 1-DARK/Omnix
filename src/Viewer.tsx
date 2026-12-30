@@ -21,9 +21,11 @@ import {
   warn,
   category,
   androidFileAction,
+  desktop,
   type Tab,
 } from "./files";
 import { prepare, type DocumentView } from "./render";
+import { pageStack } from "./pageStack";
 
 function highlight(root: Node, query: string) {
   const marks: HTMLElement[] = [];
@@ -114,7 +116,8 @@ function FileActions({ path }: { path: string }) {
 
 export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
   const [doc, init] = useState<DocumentView>(),
-    [page, go] = useState(0),
+    [page, setPage] = useState(0),
+    [visiblePage, setVisiblePage] = useState<HTMLElement>(),
     [zoomState, scale] = useState<{ level: number; focus?: ZoomFocus }>({
       level: 100,
     }),
@@ -133,6 +136,38 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
   const entry = useStore((s) => s.rows.find((r) => r.path === tab.path));
   const pages = doc?.pages || [];
   const image = category(tab.path) === "Images";
+  const continuous =
+    !desktop && pages.length > 1 && ["pdf", "docx"].includes(tab.engine);
+  const stack = useRef<ReturnType<typeof pageStack> | undefined>(undefined);
+  const followMatch = useRef(true);
+  function go(index: number) {
+    if (stack.current) stack.current.jump(index);
+    else setPage(index);
+  }
+  // Fit fixed-layout pages to the phone before applying the user's pinch zoom.
+  useLayoutEffect(() => {
+    const scroller = stage.current;
+    if (
+      continuous ||
+      !active ||
+      !scroller ||
+      !content ||
+      !["pdf", "docx"].includes(tab.engine)
+    )
+      return;
+    const fit = () => {
+      const width = content.offsetWidth;
+      const available = scroller.clientWidth - 22; // mobile padding plus rounding allowance
+      content.style.zoom =
+        matchMedia("(max-width: 620px)").matches && width && available > 0
+          ? String(Math.min(1, available / width))
+          : "";
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [active, content, tab.engine, continuous]);
   const adjust = (delta: number) =>
     scale(({ level }) => ({ level: delta ? clampZoom(level + delta) : 100 }));
   useLayoutEffect(() => {
@@ -217,13 +252,14 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
       view?.dispose?.();
     };
   }, [tab]);
+  const singlePage = continuous ? undefined : pages[page];
   useEffect(() => {
-    if (!doc) return;
+    if (!singlePage) return;
     let gone = false;
     fail("");
     show(undefined);
     const host = document.createElement("div");
-    doc.pages[page]
+    singlePage
       .draw(host)
       .then(() => {
         if (!gone) {
@@ -238,10 +274,31 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
     return () => {
       gone = true;
     };
-  }, [doc, page]);
+  }, [singlePage]);
+  useLayoutEffect(() => {
+    if (!continuous) return;
+    const host = document.createElement("div");
+    mount.current!.replaceChildren(host);
+    show(host);
+    stack.current = pageStack(
+      pages,
+      stage.current!,
+      host,
+      (index, pageHost) => {
+        setPage(index);
+        setVisiblePage(pageHost);
+      },
+    );
+    return () => {
+      stack.current?.dispose();
+      stack.current = undefined;
+    };
+  }, [continuous, pages]);
+  const searchHost = continuous ? visiblePage : content;
   useEffect(() => {
-    if (!content) return;
-    const hits = highlight(content.shadowRoot || content, query);
+    const hits = searchHost
+      ? highlight(searchHost.shadowRoot || searchHost, query)
+      : [];
     results(hits);
     select(0);
     return () => {
@@ -251,7 +308,7 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
         parent?.normalize();
       }
     };
-  }, [content, query]);
+  }, [searchHost, query]);
   useEffect(() => {
     filter([]);
     if (!query || !doc || doc.pages.length < 2) return;
@@ -269,7 +326,10 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
       }
       if (!stop) {
         filter(hits);
-        if (hits.length && !hits.includes(page)) go(hits[0]);
+        if (hits.length && !hits.includes(page)) {
+          followMatch.current = true;
+          go(hits[0]);
+        }
       }
     }, 300);
     return () => {
@@ -281,13 +341,27 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
     const m = marks[index];
     if (!m || !active) return;
     m.style.background = "#ffa941";
-    m.scrollIntoView({ block: "center", inline: "center" });
+    if (!continuous || followMatch.current) {
+      m.scrollIntoView({ block: "center", inline: "center" });
+      followMatch.current = false;
+    }
     return () => {
       m.style.background = "#ffe28a";
     };
-  }, [marks, index, active]);
+  }, [marks, index, active, continuous]);
   function next(dir: number) {
-    if (matches.length > 1 && (index + dir < 0 || index + dir >= marks.length))
+    followMatch.current = true;
+    if (matches.length && !matches.includes(page)) {
+      go(
+        dir > 0
+          ? (matches.find((i) => i > page) ?? matches[0])
+          : ([...matches].reverse().find((i) => i < page) ??
+              matches[matches.length - 1]),
+      );
+    } else if (
+      matches.length > 1 &&
+      (index + dir < 0 || index + dir >= marks.length)
+    )
       go(
         matches[
           (matches.indexOf(page) + dir + matches.length) % matches.length
@@ -313,8 +387,8 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
   return (
     <main hidden={!active} className="viewer">
       <div className="tools">
-        {pages.length > 1 ? (
-          <>
+        {pages.length > 1 && !continuous ? (
+          <div className="pageNav">
             <button
               title="Previous page"
               disabled={!page}
@@ -341,12 +415,12 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
             >
               <ChevronRight />
             </button>
-          </>
+          </div>
         ) : (
           <b>{nameOf(tab.path)}</b>
         )}
-        <span className="flex-1" />
-        {content && !problem && <FileActions path={tab.path} />}
+        <span className="toolSpacer flex-1" />
+        {searchHost && !problem && <FileActions path={tab.path} />}
         <button title="Zoom out" onClick={() => adjust(-10)}>
           <Minus />
         </button>
@@ -357,13 +431,19 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
           <Plus />
         </button>
         {!image && (
-          <label className="search">
-            <Search />
+          <div className={"search findBar" + (query ? " hasQuery" : "")}>
+            <label title="Find in file" htmlFor={active ? "search" : undefined}>
+              <Search />
+            </label>
             <input
               id={active ? "search" : undefined}
               placeholder="Find in file"
+              aria-label="Find in file"
               value={query}
-              onChange={(e) => find(e.target.value)}
+              onChange={(e) => {
+                followMatch.current = true;
+                find(e.target.value);
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter") next(e.shiftKey ? -1 : 1);
                 if (e.key === "Escape") find("");
@@ -382,7 +462,17 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
                 </button>
               </>
             )}
-          </label>
+            <button
+              className="phoneOnly closeFind"
+              title="Close search"
+              onClick={(event) => {
+                find("");
+                event.currentTarget.blur();
+              }}
+            >
+              <X />
+            </button>
+          </div>
         )}
         {entry && (
           <button

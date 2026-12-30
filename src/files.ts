@@ -12,7 +12,8 @@ export const groups: Record<string, string[]> = {
   "Developer files": ["json", "xml", "md", "markdown", "yaml", "yml"],
   "E-books": ["epub"],
 };
-export const legacy = ["pptx", "ppt", "odp", "odt", "rtf", "doc"];
+const desktopConversions = ["pptx", "ppt", "odp", "odt", "rtf", "doc"];
+const desktopOnly = ["odt", "rtf", "doc", "ods"];
 export const nameOf = (p: string) => p.split(/[\\/]/).pop()!;
 export const ext = (p: string) => nameOf(p).split(".").pop()!.toLowerCase();
 export const category = (p: string) =>
@@ -74,11 +75,12 @@ export async function load(path: string, file?: File) {
   const format = ext(path);
   const tab: Tab = {
     path,
-    engine: legacy.includes(format)
-      ? "pdf"
-      : desktop && category(path) === "Spreadsheets"
-        ? "sheet"
-        : format,
+    engine:
+      desktop && desktopConversions.includes(format)
+        ? "pdf"
+        : desktop && category(path) === "Spreadsheets"
+          ? "sheet"
+          : format,
   };
   set((s) => ({ tabs: [...s.tabs, tab], active: path, message: "" }));
   const finish = (result: Partial<Tab>) =>
@@ -87,7 +89,7 @@ export async function load(path: string, file?: File) {
     }));
   try {
     if (!category(path)) throw Error("This format is not supported.");
-    if (!desktop && [...legacy, "xlsx", "xls", "ods"].includes(format))
+    if (!desktop && desktopOnly.includes(format))
       throw Error("Open this file in the Omnix desktop app.");
     if (file && file.size > 128 * 1024 * 1024)
       throw Error("Choose a file up to 128 MiB.");

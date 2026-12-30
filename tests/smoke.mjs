@@ -1,5 +1,7 @@
 import { chromium, webkit } from "playwright";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { unzipSync, zipSync, strFromU8, strToU8 } from "fflate";
 const browser = await (process.env.WEBKIT_PATH ? webkit : chromium).launch({
   executablePath: process.env.WEBKIT_PATH || process.env.CHROME_PATH,
 });
@@ -59,7 +61,11 @@ try {
     if (name.endsWith(".pdf")) {
       await p.locator("#search").fill("hanging");
       await p.waitForSelector(".textLayer mark");
-      assert.equal(await p.locator("select").inputValue(), "1");
+      await p
+        .locator('.pageStack [data-page="1"][data-current] mark')
+        .first()
+        .waitFor();
+      assert.equal(await p.getByLabel("Page or sheet").count(), 0);
       await p.getByTitle("Zoom in").click();
       await p.getByText("110%").waitFor();
     }
@@ -99,14 +105,18 @@ try {
   await p.getByText("Trail b", { exact: true }).waitFor();
   await p.setViewportSize({ width: 390, height: 844 });
   await p.reload();
-  await p.waitForSelector(".phoneOnly");
+  await p.waitForSelector(".start .mobileOpen");
+  await p.locator(".libraryTabs").getByText("Bookmarks").click();
+  await p.getByText("No bookmarks yet").waitFor();
+  await p.locator(".libraryTabs").getByText("Recent").click();
+  await p.getByText("No recent files").waitFor();
   await p.getByTitle("Toggle sidebar").click();
   await p.locator("nav").getByText("Recent", { exact: true }).click();
   await p.locator("aside").waitFor({ state: "hidden" });
   await p.getByTitle("Toggle sidebar").click();
   await p.locator("nav").getByText("Home", { exact: true }).click();
   const chooser = p.waitForEvent("filechooser");
-  await p.locator(".drop").click();
+  await p.locator(".start .mobileOpen").click();
   await (await chooser).setFiles("tests/fixtures/Field notes.md");
   await p.locator(".article h1").getByText("Field notes").waitFor();
   await p.screenshot({ path: "/tmp/omnix-phone.png" });
@@ -158,9 +168,10 @@ try {
   for (const id of [1, 2, 3]) {
     await openFromAndroid(id);
     if (id < 3) {
-      await p.locator(".viewer:visible canvas").waitFor();
+      await p.locator(".viewer:visible [data-current] canvas").waitFor();
       await p.waitForFunction(
-        (count) => document.querySelectorAll(".viewer canvas").length === count,
+        (count) =>
+          document.querySelectorAll(".viewer .pageStack").length === count,
         id,
       );
       await p.locator(".tab.current").getByText("Résumé (1).PDF").waitFor();
@@ -190,7 +201,7 @@ try {
       .evaluate((el) => getComputedStyle(el).zoom),
     "1",
   );
-  assert.equal(await p.locator(".viewer:visible canvas").isVisible(), true);
+  assert.equal(await p.locator(".viewer:visible canvas:visible").count(), 1);
   await p.emulateMedia({ media: "screen" });
   await p
     .locator(".toast")
@@ -221,6 +232,28 @@ try {
     "/_omnix/file/share/00000000-0000-4000-a000-000000000006",
   );
   console.log("Android document handoff, file actions and print layout passed");
+  const parts = unzipSync(readFileSync("tests/fixtures/Travel brief.docx"));
+  parts["word/document.xml"] = strToU8(
+    strFromU8(parts["word/document.xml"]).replace(
+      "<w:sectPr",
+      '<w:p><w:r><w:br w:type="page"/><w:t>Second page</w:t></w:r></w:p><w:sectPr',
+    ),
+  );
+  await p
+    .locator("#picker")
+    .setInputFiles({
+      name: "multi.docx",
+      mimeType: docxMime,
+      buffer: Buffer.from(zipSync(parts)),
+    });
+  const word = p.locator(".viewer:visible");
+  await word.getByText("Second page", { exact: true }).waitFor();
+  assert.equal(await word.locator(".pageStack > section").count(), 2);
+  await word
+    .locator(".stage")
+    .evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  await word.locator('[data-page="1"][data-current]').waitFor();
+  console.log("Continuous Word scrolling passed");
   console.log("Passed");
 } finally {
   await browser.close();

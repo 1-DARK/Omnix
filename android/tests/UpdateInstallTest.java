@@ -5,10 +5,12 @@ import android.app.Instrumentation;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.util.Base64;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.webkit.WebView;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -33,7 +35,7 @@ public final class UpdateInstallTest extends Instrumentation {
         Bundle result = new Bundle();
         try {
             exerciseUpdate();
-            result.putString("stream", "\nOmnix sidebar swipes, pinch zoom, and the Android update confirmation passed.\n");
+            result.putString("stream", "\nOmnix Office previews, sidebar swipes, pinch zoom, and Android update confirmation passed.\n");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
             result.putString("stream", "\n" + android.util.Log.getStackTraceString(error));
@@ -44,7 +46,11 @@ public final class UpdateInstallTest extends Instrumentation {
     private void exerciseUpdate() throws Exception {
         Activity activity = startActivitySync(new Intent(Intent.ACTION_MAIN)
             .setClassName(APP, APP + ".MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        exercisePinch(activity);
+        Field viewerField = activity.getClass().getDeclaredField("viewer");
+        viewerField.setAccessible(true);
+        WebView viewer = (WebView) viewerField.get(activity);
+        exerciseOffice(viewer);
+        exercisePinch(viewer);
         if (!activity.getPackageManager().canRequestPackageInstalls()) {
             throw new AssertionError("CI installer permission was not granted");
         }
@@ -100,10 +106,30 @@ public final class UpdateInstallTest extends Instrumentation {
         throw new AssertionError("Android never presented its Update confirmation");
     }
 
-    private void exercisePinch(Activity activity) throws Exception {
-        Field viewerField = activity.getClass().getDeclaredField("viewer");
-        viewerField.setAccessible(true);
-        WebView viewer = (WebView) viewerField.get(activity);
+    private void exerciseOffice(WebView viewer) throws Exception {
+        waitForJs(viewer, "Boolean(document.querySelector('#picker'))");
+        String[][] files = {{"route.xlsx", "North"}, {"route.xls", "Trail distance"},
+            {"route.pptx", "South Island"}, {"route.ppt", "Legacy route"}, {"route.odp", "Open trail"}};
+        for (String[] file : files) {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try (InputStream in = getContext().getAssets().open(file[0])) {
+                byte[] buffer = new byte[8192];
+                int read;
+                while ((read = in.read(buffer)) != -1) bytes.write(buffer, 0, read);
+            }
+            String base64 = Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP);
+            evaluate(viewer, "(() => { const picker = document.querySelector('#picker'); " +
+                "const data = new DataTransfer(); data.items.add(new File([Uint8Array.from(atob('" +
+                base64 + "'), c => c.charCodeAt(0))], '" + file[0] + "')); picker.files = data.files; " +
+                "picker.dispatchEvent(new Event('change', {bubbles: true})); return true; })()");
+            waitForJs(viewer, "Boolean(document.querySelector('.viewer:not([hidden]) .mount:not([hidden])')" +
+                "?.textContent.includes('" + file[1] + "'))");
+            evaluate(viewer, "document.querySelector('[aria-label=\"Close tab\"]').click(); true");
+            waitForJs(viewer, "!document.querySelector('.viewer:not([hidden])')");
+        }
+    }
+
+    private void exercisePinch(WebView viewer) throws Exception {
         waitForJs(viewer, "Boolean(document.querySelector('#picker'))");
         evaluate(viewer, "(() => { const picker = document.querySelector('#picker'); " +
             "const data = new DataTransfer(); data.items.add(new File(['# Field notes'], " +
