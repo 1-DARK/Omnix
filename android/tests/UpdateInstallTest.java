@@ -108,27 +108,38 @@ public final class UpdateInstallTest extends Instrumentation {
         waitForJs(viewer, "Boolean(" + pdf + ")");
         evaluate(viewer, pdf + ".click()");
         waitForJs(viewer, "Boolean(document.querySelector('.viewer:not([hidden]) canvas'))");
-        int[] bounds = new int[4];
+        int[] bounds = new int[2];
         runOnMainSync(() -> {
-            viewer.getLocationOnScreen(bounds);
-            bounds[2] = viewer.getWidth();
-            bounds[3] = viewer.getHeight();
+            bounds[0] = viewer.getWidth();
+            bounds[1] = viewer.getHeight();
         });
-        float x = bounds[0] + bounds[2] * 0.5f;
-        float y = bounds[1] + bounds[3] * 0.55f;
-        float radius = bounds[2] * 0.12f;
-        long start = SystemClock.uptimeMillis();
-        touch(start, MotionEvent.ACTION_DOWN, y, x - radius);
-        touch(start, MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
-            y, x - radius, x + radius);
-        touch(start, MotionEvent.ACTION_MOVE, y, x - radius * 1.5f, x + radius * 1.5f);
+        float x = bounds[0] * 0.5f;
+        float y = bounds[1] * 0.55f;
+        float radius = bounds[0] * 0.12f;
         String zoom = "document.querySelector('[title=\"Reset zoom\"]').textContent";
+        evaluate(viewer, "window.pinchEvents = []; for (const name of ['touchstart', 'touchmove', 'touchcancel', 'touchend']) " +
+            "document.addEventListener(name, e => pinchEvents.push([name, e.cancelable, e.touches.length]), true)");
+        SystemClock.sleep(200);
+        pinch(viewer, x, y, radius, radius * 1.5f);
         waitForZoom(viewer, zoom, 150);
-        touch(start, MotionEvent.ACTION_MOVE, y, x - radius * 0.5f, x + radius * 0.5f);
-        waitForZoom(viewer, zoom, 50);
-        touch(start, MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
-            y, x - radius * 0.5f, x + radius * 0.5f);
-        touch(start, MotionEvent.ACTION_UP, y, x - radius * 0.5f);
+        pinch(viewer, x, y, radius, radius * 0.5f);
+        waitForZoom(viewer, zoom, 75);
+    }
+
+    private void pinch(WebView viewer, float x, float y, float from, float to) {
+        long start = SystemClock.uptimeMillis();
+        touch(viewer, start, MotionEvent.ACTION_DOWN, y, x - from);
+        touch(viewer, start, MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+            y, x - from, x + from);
+        for (int step = 1; step <= 5; step++) {
+            SystemClock.sleep(45);
+            float radius = from + (to - from) * step / 5;
+            touch(viewer, start, MotionEvent.ACTION_MOVE, y, x - radius, x + radius);
+        }
+        SystemClock.sleep(80);
+        touch(viewer, start, MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+            y, x - to, x + to);
+        touch(viewer, start, MotionEvent.ACTION_UP, y, x - to);
     }
 
     private void waitForZoom(WebView viewer, String zoom, int expected) throws Exception {
@@ -138,7 +149,7 @@ public final class UpdateInstallTest extends Instrumentation {
                 ") <= 3 && visualViewport.scale === 1");
         } catch (AssertionError error) {
             throw new AssertionError("Expected zoom near " + expected + "% but got " +
-                evaluate(viewer, "[" + zoom + ", visualViewport.scale]"), error);
+                evaluate(viewer, "[" + zoom + ", visualViewport.scale, window.pinchEvents]"), error);
         }
     }
 
@@ -161,7 +172,7 @@ public final class UpdateInstallTest extends Instrumentation {
         throw new AssertionError("WebView never reached: " + condition);
     }
 
-    private void touch(long start, int action, float y, float... xs) {
+    private void touch(WebView viewer, long start, int action, float y, float... xs) {
         MotionEvent.PointerProperties[] fingers = new MotionEvent.PointerProperties[xs.length];
         MotionEvent.PointerCoords[] points = new MotionEvent.PointerCoords[xs.length];
         for (int i = 0; i < xs.length; i++) {
@@ -177,7 +188,7 @@ public final class UpdateInstallTest extends Instrumentation {
         MotionEvent event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, xs.length,
             fingers, points, 0, 0, 1, 1, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0);
         try {
-            if (!getUiAutomation().injectInputEvent(event, true)) throw new AssertionError("Touch injection failed");
+            runOnMainSync(() -> viewer.dispatchTouchEvent(event));
         } finally {
             event.recycle();
         }
