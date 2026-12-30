@@ -22,16 +22,52 @@ try {
     });
   });
   await page.goto("http://localhost/");
-  await page.locator('.row[title="examples/South Island guide.pdf"]').tap();
-  await page.locator(".viewer:visible canvas").waitFor();
-  const zoom = page.getByTitle("Reset zoom");
-  const stage = page.locator(".viewer:visible .stage");
+  await page.locator(".drop").waitFor();
   const cdp = await page.context().newCDPSession(page);
   const touch = (type, ...points) =>
     cdp.send("Input.dispatchTouchEvent", {
       type,
       touchPoints: points.map(([x, y], id) => ({ x, y, id })),
     });
+  const sidebar = page.locator("aside");
+  const swipe = async (from, to) => {
+    await touch("touchStart", from);
+    await touch("touchMove", [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]);
+    await touch("touchMove", to);
+    await touch("touchEnd");
+  };
+  await swipe([120, 640], [245, 640]);
+  assert.equal(
+    await sidebar.isVisible(),
+    false,
+    "ordinary swipes do not open the sidebar",
+  );
+  await swipe([30, 640], [46, 500]);
+  assert.equal(
+    await sidebar.isVisible(),
+    false,
+    "vertical swipes do not open the sidebar",
+  );
+  await swipe([30, 640], [160, 640]);
+  await sidebar.waitFor({ state: "visible" });
+  await swipe([180, 64], [60, 64]);
+  await sidebar.waitFor({ state: "hidden" });
+
+  await page
+    .locator("#picker")
+    .setInputFiles("tests/fixtures/South Island guide.pdf");
+  await page.locator(".viewer:visible canvas").waitFor();
+  const zoom = page.getByTitle("Reset zoom");
+  const stage = page.locator(".viewer:visible .stage");
+  await touch("touchStart", [30, 420]);
+  await touch("touchStart", [30, 420], [130, 420]);
+  await touch("touchMove", [130, 420], [230, 420]);
+  await touch("touchEnd");
+  assert.equal(
+    await sidebar.isVisible(),
+    false,
+    "two fingers do not open the sidebar",
+  );
 
   // Start with one finger and add the second, as on a real touchscreen.
   await touch("touchStart", [145, 420]);
@@ -73,7 +109,7 @@ try {
     () => document.querySelector(".viewer:not([hidden]) .stage").scrollTop > 0,
   );
   assert.equal(await zoom.textContent(), "100%");
-  console.log("Pinch zoom, focal point, and one-finger scrolling passed");
+  console.log("Sidebar swipes, pinch zoom, and one-finger scrolling passed");
 } finally {
   await browser.close();
 }

@@ -1,10 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
-import { desktop } from "./files";
+import { androidApp, desktop } from "./files";
 
 const repository = "1-DARK/Omnix";
 const releasesUrl = `https://api.github.com/repos/${repository}/releases?per_page=100`;
 const downloads = `https://github.com/${repository}/releases/download`;
-const android = location.origin === "https://appassets.androidplatform.net";
 const assets = {
   android: "Omnix-Android.apk",
   mac: "Omnix-macOS-Apple-Silicon.zip",
@@ -15,7 +14,7 @@ export type Update = { version: string; tag: string };
 
 export async function appRelease(): Promise<AppRelease | null> {
   if (desktop) return invoke<AppRelease>("app_release_info");
-  if (!android) return null;
+  if (!androidApp) return null;
   const response = await fetch("/_omnix/version.txt", { cache: "no-store" });
   if (!response.ok) throw new Error("Could not read app version");
   return { version: await response.text(), platform: "android" };

@@ -35,10 +35,65 @@ check_document() {
   grep -Eq "$expected" screen.xml
 }
 
-pdf='public/examples/South Island guide.pdf'
-docx='public/examples/Travel brief.docx'
+pdf='tests/fixtures/South Island guide.pdf'
+docx='tests/fixtures/Travel brief.docx'
 docx_mime='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 for action in VIEW SEND; do
   check_document "$action" pdf application/pdf "$pdf" 'Page 1 / 3|Lake Tekapo'
   check_document "$action" docx "$docx_mime" "$docx" 'Travel brief'
 done
+
+wait_for_screen() {
+  local pattern="$1"
+  for i in {1..8}; do
+    adb shell uiautomator dump /sdcard/screen.xml || continue
+    adb exec-out cat /sdcard/screen.xml > screen.xml
+    if grep -Eq "$pattern" screen.xml; then return; fi
+    sleep 1
+  done
+  echo "Screen did not match: $pattern" >&2
+  return 1
+}
+
+tap_label() {
+  local label="$1" x y
+  wait_for_screen "(text|content-desc)=\"$label\""
+  read -r x y < <(python3 - "$label" <<'PY'
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+label = sys.argv[1]
+for node in ET.parse("screen.xml").iter("node"):
+    if label in (node.get("text"), node.get("content-desc")):
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
+        if x2 > x1 and y2 > y1:
+            print((x1 + x2) // 2, (y1 + y2) // 2)
+            sys.exit(0)
+sys.exit(1)
+PY
+  )
+  adb shell input tap "$x" "$y"
+}
+
+# The actions must reach Android's own UI from a real, temporarily granted file.
+for action_label in 'Share file' 'Save as' 'Print current page'; do
+  tap_label 'File actions'
+  tap_label "$action_label"
+  case "$action_label" in
+    'Share file') wait_for_screen 'package="[^"]*intentresolver"|resource-id="android:id/chooser_[^"]*"' ;;
+    'Save as') wait_for_screen 'package="[^"]*documentsui"' ;;
+    'Print current page') wait_for_screen 'package="[^"]*printspooler"' ;;
+  esac
+  adb shell input keyevent KEYCODE_BACK
+done
+
+# Start slightly inside the screen edge, away from Android's own back gesture.
+size=$(adb shell wm size | grep -Eo '[0-9]+x[0-9]+' | tail -1)
+width=${size%x*}
+height=${size#*x}
+adb shell input swipe "$((width * 8 / 100))" "$((height / 2))" "$((width / 2))" "$((height / 2))" 350
+wait_for_screen '(text|content-desc)="Close sidebar"'
+adb shell input swipe "$((width * 42 / 100))" "$((height / 2))" "$((width * 10 / 100))" "$((height / 2))" 350
+wait_for_screen '(text|content-desc)="File actions"'
+! grep -Eq '(text|content-desc)="Close sidebar"' screen.xml

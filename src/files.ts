@@ -1,8 +1,9 @@
 import { create } from "zustand";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import examples from "./examples.json";
 export const desktop = isTauri();
+export const androidApp =
+  !desktop && location.origin === "https://appassets.androidplatform.net";
 export const groups: Record<string, string[]> = {
   Documents: ["pdf", "docx", "doc", "txt", "rtf", "odt"],
   Spreadsheets: ["xlsx", "xls", "csv", "ods"],
@@ -28,9 +29,6 @@ export type Tab = {
   error?: string;
   engine: string;
 };
-export const samples: Entry[] = examples;
-const local = () =>
-  JSON.parse(localStorage.getItem("examples") || "[]") as Entry[];
 export const useStore = create<{
   tabs: Tab[];
   active: string;
@@ -42,16 +40,18 @@ export const set = useStore.setState;
 const get = useStore.getState;
 export const warn = (e: unknown) => set({ message: String(e) });
 export async function refresh() {
-  const records = desktop ? await invoke<Entry[]>("history") : [];
-  set({ rows: [...records, ...local()].sort((a, b) => b.opened! - a.opened!) });
+  if (desktop) set({ rows: await invoke<Entry[]>("history") });
 }
 export async function change(entry: Entry, star?: boolean) {
-  if (!desktop || samples.some((s) => s.path === entry.path)) {
-    const rest = local().filter((r) => r.path !== entry.path);
-    if (star !== undefined)
-      rest.unshift({ ...entry, opened: entry.opened || Date.now(), star });
-    localStorage.setItem("examples", JSON.stringify(rest));
-  } else await invoke("update", { path: entry.path, star: star ?? null });
+  if (!desktop) {
+    set(({ rows }) => {
+      const rest = rows.filter((r) => r.path !== entry.path);
+      if (star !== undefined) rest.push({ ...entry, star });
+      return { rows: rest.sort((a, b) => (b.opened ?? 0) - (a.opened ?? 0)) };
+    });
+    return;
+  }
+  await invoke("update", { path: entry.path, star: star ?? null });
   await refresh();
 }
 export function close(path: string) {
@@ -71,14 +71,12 @@ export async function load(path: string, file?: File) {
     set({ active: path });
     return;
   }
-  const sample = samples.find((s) => s.path === path);
-  const native = desktop && !sample;
   const format = ext(path);
   const tab: Tab = {
     path,
     engine: legacy.includes(format)
       ? "pdf"
-      : native && category(path) === "Spreadsheets"
+      : desktop && category(path) === "Spreadsheets"
         ? "sheet"
         : format,
   };
@@ -89,22 +87,20 @@ export async function load(path: string, file?: File) {
     }));
   try {
     if (!category(path)) throw Error("This format is not supported.");
-    if (!native && [...legacy, "xlsx", "xls", "ods"].includes(format))
+    if (!desktop && [...legacy, "xlsx", "xls", "ods"].includes(format))
       throw Error("Open this file in the Omnix desktop app.");
     if (file && file.size > 128 * 1024 * 1024)
       throw Error("Choose a file up to 128 MiB.");
-    let data: ArrayBuffer;
-    if (sample) {
-      const res = await fetch("/" + path);
-      if (!res.ok) throw Error("Sample unavailable");
-      data = await res.arrayBuffer();
-    } else if (file) data = await file.arrayBuffer();
-    else data = await invoke<ArrayBuffer>("read_file", { path });
+    if (!file && !desktop)
+      throw Error("Use Open files to select this file again.");
+    const data = file
+      ? await file.arrayBuffer()
+      : await invoke<ArrayBuffer>("read_file", { path });
     finish({ data });
-    if (native) await refresh();
+    if (desktop) await refresh();
     else
       await change(
-        { ...sample, path, size: data.byteLength, opened: Date.now() },
+        { path, size: data.byteLength, opened: Date.now() },
         get().rows.find((r) => r.path === path)?.star || false,
       );
   } catch (e) {
@@ -126,9 +122,21 @@ export async function fullscreen() {
   else await document.documentElement.requestFullscreen();
 }
 
+function originalId(path: string) {
+  return /^\/incoming\/([a-f0-9-]{36})(?:\/|$)/.exec(path)?.[1];
+}
+
+export function androidFileAction(
+  path: string,
+  action: "share" | "save" | "print",
+) {
+  const id = androidApp && originalId(path);
+  return id ? `/_omnix/file/${action}/${id}` : undefined;
+}
+
 // Android hands us a one-use URL on the bundled app origin, never a filesystem path.
 async function incomingDocument(path: string) {
-  if (!/^\/incoming\/[a-f0-9-]{36}$/.test(path)) return;
+  if (!originalId(path) || path.length !== "/incoming/".length + 36) return;
   const response = await fetch(path, { cache: "no-store" });
   if (!response.ok || !response.body) {
     throw Error(
@@ -136,21 +144,29 @@ async function incomingDocument(path: string) {
     );
   }
   // WebView may rewrite Content-Type on intercepted responses.
-  const mime = response.headers.get("X-Omnix-Type");
-  if (
-    mime !== "application/pdf" &&
-    mime !==
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-  ) {
+  const picked = response.headers.get("X-Omnix-Picked") === "1";
+  const mime =
+    response.headers.get("X-Omnix-Type") || "application/octet-stream";
+  const format =
+    mime === "application/pdf"
+      ? "pdf"
+      : mime ===
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        ? "docx"
+        : null;
+  if (!picked && !format) {
     await response.body.cancel();
     throw Error("Only PDF and DOCX files can be opened from another app.");
   }
-  const format = mime === "application/pdf" ? "pdf" : "docx";
   const name =
     decodeURIComponent(response.headers.get("X-Omnix-Name") || "")
       .replace(/[\\/\x00-\x1f\u202a-\u202e\u2066-\u2069]/g, "_")
       .trim()
-      .slice(0, 240) || `Document.${format}`;
+      .slice(0, 240) || (format ? `Document.${format}` : "Document");
+  const filename =
+    format && (!picked || !category(name)) && ext(name) !== format
+      ? `${name}.${format}`
+      : name;
   const reader = response.body.getReader();
   const parts: BlobPart[] = [];
   let size = 0;
@@ -164,22 +180,20 @@ async function incomingDocument(path: string) {
     }
     parts.push(value);
   }
-  const file = new File(
-    parts,
-    ext(name) === format ? name : `${name}.${format}`,
-    { type: mime },
-  );
-  const prefix = file.slice(0, format === "pdf" ? 1024 : 4);
-  // DOCX is a ZIP package; the renderer parses its internal document parts.
-  const valid =
-    format === "pdf"
-      ? (await prefix.text()).includes("%PDF-")
-      : prefix.size === 4 &&
-        new DataView(await prefix.arrayBuffer()).getUint32(0) === 0x504b0304;
-  if (!valid)
-    throw Error(
-      `This file does not look like a ${format.toUpperCase()} document.`,
-    );
+  const file = new File(parts, filename, { type: mime });
+  if (!picked && format) {
+    const prefix = file.slice(0, format === "pdf" ? 1024 : 4);
+    // DOCX is a ZIP package; the renderer parses its internal document parts.
+    const valid =
+      format === "pdf"
+        ? (await prefix.text()).includes("%PDF-")
+        : prefix.size === 4 &&
+          new DataView(await prefix.arrayBuffer()).getUint32(0) === 0x504b0304;
+    if (!valid)
+      throw Error(
+        `This file does not look like a ${format.toUpperCase()} document.`,
+      );
+  }
   await load(path + "/" + file.name, file);
 }
 

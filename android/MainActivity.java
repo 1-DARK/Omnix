@@ -19,6 +19,7 @@ import android.widget.FrameLayout;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Locale;
 
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
@@ -26,6 +27,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> pending;
     private WebView viewer;
     private ApkUpdates updates;
+    private DocumentActions actions;
 
     private static final String INDEX = "https://" + HOST + "/index.html";
     private static final String INBOX = "/incoming/";
@@ -36,11 +38,12 @@ public class MainActivity extends Activity {
     private static final String VERSION = "/_omnix/version.txt";
     private static final class IncomingDocument {
         final Uri uri;
-        final String mime;
+        final String sharedMime;
 
-        IncomingDocument(Uri uri, String mime) {
+        // The MIME type is fixed for an external share; null means a user-picked file.
+        IncomingDocument(Uri uri, String sharedMime) {
             this.uri = uri;
-            this.mime = mime;
+            this.sharedMime = sharedMime;
         }
     }
     private final ConcurrentHashMap<String, IncomingDocument> incoming = new ConcurrentHashMap<>();
@@ -85,9 +88,13 @@ public class MainActivity extends Activity {
             showDocumentPickerHint();
             return;
         }
+        queueDocument(uri, mime);
+    }
+
+    private void queueDocument(Uri uri, String sharedMime) {
         // Pass only a one-use random handle into the local page. Never interpolate sender data.
         String path = INBOX + UUID.randomUUID();
-        incoming.put(path, new IncomingDocument(uri, mime));
+        incoming.put(path, new IncomingDocument(uri, sharedMime));
         if (ready) deliver(path);
         else waiting.add(path);
     }
@@ -106,29 +113,52 @@ public class MainActivity extends Activity {
         IncomingDocument document = incoming.remove(path);
         if (document != null) {
             Uri uri = document.uri;
-            String name = PDF.equals(document.mime) ? "Document.pdf" : "Document.docx";
+            String name = PDF.equals(document.sharedMime) ? "Document.pdf" :
+                DOCX.equals(document.sharedMime) ? "Document.docx" : "Document";
             try (Cursor row = getContentResolver().query(uri,
                     new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
                 if (row != null && row.moveToFirst() && !row.isNull(0))
                     name = row.getString(0);
             } catch (RuntimeException ignored) { }
+            name = name.replace('/', '_').replace('\\', '_').replaceAll("\\p{Cntrl}", "_").trim();
+            if (name.isEmpty()) name = "Document";
+            boolean picked = document.sharedMime == null;
+            String mime = picked ? pickedMime(uri, name) : document.sharedMime;
             try {
                 InputStream stream = getContentResolver().openInputStream(uri);
                 if (stream != null) {
                     java.util.Map<String, String> headers = new java.util.HashMap<>();
                     headers.put("Cache-Control", "no-store");
                     headers.put("X-Omnix-Name", Uri.encode(name));
-                    headers.put("X-Omnix-Type", document.mime);
-                    return new WebResourceResponse(document.mime, null, 200, "OK", headers, stream);
+                    headers.put("X-Omnix-Type", mime);
+                    if (picked) headers.put("X-Omnix-Picked", "1");
+                    actions.remember(path.substring(INBOX.length()), uri, name, mime);
+                    return new WebResourceResponse("application/octet-stream", null, 200, "OK", headers, stream);
                 }
             } catch (IOException | RuntimeException ignored) { }
         }
         return new WebResourceResponse("text/plain", "UTF-8", 403, "Unavailable", null, null);
     }
 
+    private String pickedMime(Uri uri, String name) {
+        String mime = null;
+        try {
+            mime = getContentResolver().getType(uri);
+        } catch (RuntimeException ignored) { }
+        if (mime != null && !"application/octet-stream".equalsIgnoreCase(mime) &&
+                mime.matches("[a-zA-Z0-9!#$&^_.+-]+/[a-zA-Z0-9!#$&^_.+-]+")) {
+            return mime.toLowerCase(Locale.ROOT);
+        }
+        int dot = name.lastIndexOf('.');
+        String guessed = dot < 0 ? null : MimeTypeMap.getSingleton()
+            .getMimeTypeFromExtension(name.substring(dot + 1).toLowerCase(Locale.ROOT));
+        return guessed != null ? guessed : "application/octet-stream";
+    }
+
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         updates = new ApkUpdates(this, saved);
+        actions = new DocumentActions(this);
         FrameLayout root = new FrameLayout(this);
         root.setFitsSystemWindows(true);
         viewer = new WebView(this);
@@ -149,7 +179,7 @@ public class MainActivity extends Activity {
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
                 if (request.isForMainFrame() && request.hasGesture() && "GET".equals(request.getMethod())) {
-                    updates.open(request.getUrl());
+                    if (!actions.open(request.getUrl(), v)) updates.open(request.getUrl());
                 }
                 return true;
             }
@@ -218,22 +248,25 @@ public class MainActivity extends Activity {
             updates.onPermissionResult();
             return;
         }
+        if (code == DocumentActions.SAVE) {
+            actions.finishSave(result, data);
+            return;
+        }
         if (code != PICK || pending == null) return;
-        ArrayList<Uri> chosen = new ArrayList<>();
+        ValueCallback<Uri[]> callback = pending;
+        pending = null;
+        callback.onReceiveValue(null);
         if (result == RESULT_OK && data != null) {
             ClipData clip = data.getClipData();
             if (clip != null) {
                 for (int i = 0; i < clip.getItemCount(); i++)
-                    addDocument(chosen, clip.getItemAt(i).getUri());
-            } else addDocument(chosen, data.getData());
+                    addPickedDocument(clip.getItemAt(i).getUri());
+            } else addPickedDocument(data.getData());
         }
-        ValueCallback<Uri[]> callback = pending;
-        pending = null;
-        callback.onReceiveValue(chosen.isEmpty() ? null : chosen.toArray(new Uri[0]));
     }
 
-    private void addDocument(ArrayList<Uri> chosen, Uri uri) {
-        if (uri != null && "content".equals(uri.getScheme())) chosen.add(uri);
+    private void addPickedDocument(Uri uri) {
+        if (uri != null && "content".equals(uri.getScheme())) queueDocument(uri, null);
     }
 
     @Override protected void onResume() {

@@ -8,8 +8,21 @@ import {
   Bookmark,
   ArrowDown,
   ArrowUp,
+  Ellipsis,
+  Share2,
+  Save,
+  Printer,
+  X,
 } from "lucide-react";
-import { useStore, nameOf, change, warn, category, type Tab } from "./files";
+import {
+  useStore,
+  nameOf,
+  change,
+  warn,
+  category,
+  androidFileAction,
+  type Tab,
+} from "./files";
 import { prepare, type DocumentView } from "./render";
 
 function highlight(root: Node, query: string) {
@@ -57,6 +70,46 @@ function pinchPoints(touches: TouchList) {
     x: (a.clientX + b.clientX) / 2,
     y: (a.clientY + b.clientY) / 2,
   };
+}
+
+function FileActions({ path }: { path: string }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const share = androidFileAction(path, "share");
+  if (!share) return null;
+  const close = () => dialog.current?.close();
+  return (
+    <>
+      <button
+        title="File actions"
+        aria-label="File actions"
+        onClick={() => dialog.current?.showModal()}
+      >
+        <Ellipsis />
+      </button>
+      <dialog ref={dialog} className="fileActions" aria-label="File actions">
+        <header>
+          <h2>File actions</h2>
+          <button
+            className="icon"
+            title="Close file actions"
+            aria-label="Close file actions"
+            onClick={close}
+          >
+            <X />
+          </button>
+        </header>
+        <a href={share} onClick={close}>
+          <Share2 /> Share file
+        </a>
+        <a href={androidFileAction(path, "save")} onClick={close}>
+          <Save /> Save as
+        </a>
+        <a href={androidFileAction(path, "print")} onClick={close}>
+          <Printer /> Print current page
+        </a>
+      </dialog>
+    </>
+  );
 }
 
 export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
@@ -293,6 +346,7 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
           <b>{nameOf(tab.path)}</b>
         )}
         <span className="flex-1" />
+        {content && !problem && <FileActions path={tab.path} />}
         <button title="Zoom out" onClick={() => adjust(-10)}>
           <Minus />
         </button>

@@ -104,9 +104,11 @@ public final class UpdateInstallTest extends Instrumentation {
         Field viewerField = activity.getClass().getDeclaredField("viewer");
         viewerField.setAccessible(true);
         WebView viewer = (WebView) viewerField.get(activity);
-        String sample = "document.querySelector('.row[title=\"examples/Field notes.md\"]')";
-        waitForJs(viewer, "Boolean(" + sample + ")");
-        evaluate(viewer, sample + ".click(); true");
+        waitForJs(viewer, "Boolean(document.querySelector('#picker'))");
+        evaluate(viewer, "(() => { const picker = document.querySelector('#picker'); " +
+            "const data = new DataTransfer(); data.items.add(new File(['# Field notes'], " +
+            "'Field notes.md', {type: 'text/markdown'})); picker.files = data.files; " +
+            "picker.dispatchEvent(new Event('change', {bubbles: true})); return true; })()");
         waitForJs(viewer, "Boolean(document.querySelector('.viewer:not([hidden]) .article h1'))");
         int[] bounds = new int[2];
         runOnMainSync(() -> {

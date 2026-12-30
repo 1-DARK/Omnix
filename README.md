@@ -5,10 +5,10 @@
   <p>Open documents, spreadsheets, images, and e-books in one read-only workspace.<br>No account needed. Your files stay on your device.</p>
   <p>
     <a href="https://github.com/1-DARK/Omnix/releases/download/v0.1.2/Omnix-macOS-Apple-Silicon.zip"><img alt="Download for Mac (Apple Silicon)" src="https://img.shields.io/badge/Download_for_Mac-Apple_Silicon-202632?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
-    <a href="https://github.com/1-DARK/Omnix/releases/download/v0.1.5/Omnix-Android.apk"><img alt="Download Android APK" src="https://img.shields.io/badge/Download_for_Android-APK-14734b?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+    <a href="https://github.com/1-DARK/Omnix/releases/download/v0.1.6/Omnix-Android.apk"><img alt="Download Android APK" src="https://img.shields.io/badge/Download_for_Android-APK-14734b?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   </p>
   <p><a href="#get-started">Get started</a> · <a href="#supported-formats">Supported formats</a> · <a href="#development">Development</a> · <a href="https://github.com/1-DARK/Omnix/releases">All releases</a></p>
-  <img src="docs/images/omnix-desktop.webp" width="920" alt="Omnix displaying the bundled South Island guide PDF, with file tabs, a library sidebar, and page, zoom, and search controls">
+  <img src="docs/images/omnix-desktop.webp" width="920" alt="Omnix displaying the South Island guide PDF, with file tabs, a library sidebar, and page, zoom, and search controls">
 </div>
 
 ## Why Omnix?
@@ -19,7 +19,7 @@
 
 ## Get started
 
-**Android [v0.1.5](https://github.com/1-DARK/Omnix/releases/tag/v0.1.5)** · [SHA-256](https://github.com/1-DARK/Omnix/releases/download/v0.1.5/SHA256SUMS.txt)
+**Android [v0.1.6](https://github.com/1-DARK/Omnix/releases/tag/v0.1.6)** · [SHA-256](https://github.com/1-DARK/Omnix/releases/download/v0.1.6/SHA256SUMS.txt)
 
 **Mac [v0.1.2](https://github.com/1-DARK/Omnix/releases/tag/v0.1.2)** · [SHA-256](https://github.com/1-DARK/Omnix/releases/download/v0.1.2/SHA256SUMS.txt)
 
@@ -28,9 +28,13 @@
 | **macOS · Apple Silicon** | Download the ZIP, unzip it, and move `Omnix.app` to Applications. | The app is ad hoc signed and not notarized. macOS may block launch. |
 | **Android · 8 or newer** | Download the APK, open it, and confirm installation. Use a current Android System WebView. | Install over `0.1.1` or newer to keep app data. If you still have `0.1.0`, uninstall it first because the signing key changed. That clears the old app’s settings and local app data. |
 
-**Open your first file:** Choose **Open files**, drop a file onto the desktop window, or try a bundled sample. On Android, tap a downloaded PDF or Word (`.docx`) file in WhatsApp and choose **Omnix**, or use **Share → Omnix**. Direct opening for Word files requires `0.1.3` or newer. If Omnix doesn't appear, save the document and open it from the app’s file picker.
+**Open your first file:** Choose **Open files** or drop a file onto the desktop window. The library starts empty and lists only files you’ve opened. On Android, tap a downloaded PDF or Word (`.docx`) file in WhatsApp and choose **Omnix**, or use **Share → Omnix**. Direct opening for Word files requires `0.1.3` or newer. If Omnix doesn't appear, save the document and open it from the app’s file picker.
 
 **Zoom on Android:** Spread two fingers apart to zoom in or pinch them together to zoom out. Use one finger to scroll.
+
+**Android sidebar gesture (`0.1.6` and newer):** Swipe right from just inside the left edge to open the sidebar. Swipe left across the sidebar to close it. The sidebar button still works.
+
+**Android file actions (`0.1.6` and newer):** Open a document and tap **⋯** to share the original, save a copy to a location you choose, or print the page you’re viewing.
 
 ### Stay up to date
 

@@ -44,11 +44,11 @@ import {
   pick,
   fullscreen,
   warn,
-  samples,
   desktop,
   type Entry,
 } from "./files";
 import Viewer from "./Viewer";
+import { useSidebarSwipe } from "./useSidebarSwipe";
 import { appRelease, findUpdate, openMacUpdate, type Update } from "./updates";
 import "@fontsource-variable/inter";
 import "./style.css";
@@ -151,9 +151,7 @@ function Library() {
     [grid, layout] = useState(localStorage.layout === "grid");
   const [sort, order] = useState(""),
     [asc, reverse] = useState(true);
-  const [showExamples, toggleExamples] = useState(false);
-  const example = section === "Home" && (!rows.length || showExamples);
-  const list = (example ? samples : rows).filter(
+  const list = rows.filter(
     (r) =>
       (section === "Bookmarks"
         ? r.star
@@ -211,23 +209,10 @@ function Library() {
           <h2>
             {query
               ? "Search results"
-              : example
-                ? "Sample files"
-                : section === "Home"
-                  ? "Recent files"
-                  : "Files"}
+              : section === "Home"
+                ? "Recent files"
+                : "Files"}
           </h2>
-          {section === "Home" && rows.length > 0 && (
-            <button
-              className="sampleToggle"
-              onClick={() => {
-                toggleExamples(!example);
-                order("");
-              }}
-            >
-              {example ? "Show recent files" : "Show samples"}
-            </button>
-          )}
           <div className="switch">
             <IconButton
               label="List view"
@@ -261,78 +246,66 @@ function Library() {
                 : "Open a file to see it here."}
           </div>
         ) : (
-          <div
-            className={grid ? "cards" : example ? "table examples" : "table"}
-          >
+          <div className={grid ? "cards" : "table"}>
             {!grid && (
               <div className="row labels">
-                {["Name", "Type", "Size", example ? "" : "Last opened"].map(
-                  (s) =>
-                    s ? (
-                      <button
-                        key={s}
-                        onClick={() => {
-                          reverse(s === sort ? !asc : true);
-                          order(s);
-                        }}
-                      >
-                        {s}
-                        {sort === s && (asc ? <ArrowUp /> : <ArrowDown />)}
-                      </button>
-                    ) : (
-                      <span key="spacer" />
-                    ),
-                )}
+                {["Name", "Type", "Size", "Last opened"].map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => {
+                      reverse(s === sort ? !asc : true);
+                      order(s);
+                    }}
+                  >
+                    {s}
+                    {sort === s && (asc ? <ArrowUp /> : <ArrowDown />)}
+                  </button>
+                ))}
               </div>
             )}
-            {list.map((r) => {
-              const item = rows.find((x) => x.path === r.path) || r;
-              return (
-                <div key={r.path} className="item">
-                  <button
-                    className="row"
-                    title={r.path}
-                    onClick={() => load(r.path)}
+            {list.map((r) => (
+              <div key={r.path} className="item">
+                <button
+                  className="row"
+                  title={r.path}
+                  onClick={() => load(r.path)}
+                >
+                  <span>
+                    <FileIcon path={r.path} />
+                    <b>{nameOf(r.path)}</b>
+                  </span>
+                  <span>{ext(r.path).toUpperCase()}</span>
+                  <span>{size(r.size)}</span>
+                  <span>
+                    {r.opened
+                      ? new Date(r.opened).toLocaleString(undefined, {
+                          month: "short",
+                          day: "numeric",
+                          hour: "numeric",
+                          minute: "2-digit",
+                        })
+                      : ""}
+                  </span>
+                </button>
+                <div className="actions">
+                  <IconButton
+                    label="Remove from library"
+                    onClick={() => change(r).catch(warn)}
                   >
-                    <span>
-                      <FileIcon path={r.path} />
-                      <b>{nameOf(r.path)}</b>
-                    </span>
-                    <span>{ext(r.path).toUpperCase()}</span>
-                    <span>{size(r.size)}</span>
-                    <span>
-                      {r.opened
-                        ? new Date(r.opened).toLocaleString(undefined, {
-                            month: "short",
-                            day: "numeric",
-                            hour: "numeric",
-                            minute: "2-digit",
-                          })
-                        : ""}
-                    </span>
-                  </button>
-                  <div className="actions">
-                    {!example && (
-                      <IconButton
-                        label="Remove from library"
-                        onClick={() => change(r).catch(warn)}
-                      >
-                        <Trash2 />
-                      </IconButton>
-                    )}
-                    <IconButton
-                      label={item.star ? "Remove bookmark" : "Bookmark"}
-                      onClick={() => change(item, !item.star).catch(warn)}
-                    >
-                      <Bookmark
-                        fill={item.star ? "currentColor" : "none"}
-                        className={item.star ? "blue" : ""}
-                      />
-                    </IconButton>
-                  </div>
+                    <Trash2 />
+                  </IconButton>
+                  <IconButton
+                    label={r.star ? "Remove bookmark" : "Bookmark"}
+                    onClick={() => change(r, !r.star).catch(warn)}
+                  >
+                    <Bookmark
+                      fill={r.star ? "currentColor" : "none"}
+                      className={r.star ? "blue" : ""}
+                    />
+                  </IconButton>
                 </div>
-              );
-            })}
+              </div>
+            ))}
           </div>
         )}
       </div>
@@ -345,7 +318,9 @@ function App() {
   const [dark, theme] = useState(localStorage.theme === "dark"),
     [collapsed, collapse] = useState(narrow),
     [drag, dragging] = useState(false);
+  const app = useRef<HTMLDivElement>(null);
   const help = useRef<HTMLDialogElement>(null);
+  useSidebarSwipe(app, collapsed, collapse, narrow);
   const [release, setRelease] =
     useState<Awaited<ReturnType<typeof appRelease>>>(null);
   const [available, setAvailable] = useState<Update | null>(null);
@@ -385,16 +360,10 @@ function App() {
       load("browser/" + f.lastModified + "-" + f.size + "/" + f.name, f);
   }
   useEffect(() => {
+    // Remove the obsolete store for bundled files. Picked Android/web files are session-only.
+    localStorage.removeItem("examples");
+    if (!desktop) return;
     refresh().catch(warn);
-    if (!desktop) {
-      localStorage.examples = JSON.stringify(
-        JSON.parse(localStorage.examples || "[]").filter((r: Entry) =>
-          r.path.startsWith("examples/"),
-        ),
-      );
-      refresh();
-      return;
-    }
     const listener = getCurrentWebview().onDragDropEvent(({ payload: p }) => {
       dragging(p.type === "enter" || p.type === "over");
       if (p.type === "drop") p.paths.forEach((path) => load(path));
@@ -437,6 +406,7 @@ function App() {
   }, [active, tabs]);
   return (
     <div
+      ref={app}
       className={
         "app " + (dark ? "dark " : "") + (collapsed ? "collapsed" : "")
       }

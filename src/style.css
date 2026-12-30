@@ -456,19 +456,6 @@ h1 {
 .sub {
   margin: 26px 0 12px;
 }
-.sampleToggle {
-  margin-left: auto;
-  margin-right: 16px;
-  font-size: 12px;
-  font-weight: 520;
-  color: var(--blue);
-}
-.examples .row {
-  grid-template-columns: minmax(150px, 2fr) 0.8fr 0.65fr;
-}
-.examples .row > :nth-child(4) {
-  display: none;
-}
 h2 {
   font-weight: 650;
   font-size: 18px;
@@ -637,6 +624,28 @@ dialog {
 dialog::backdrop {
   background: #11182755;
 }
+.fileActions {
+  width: min(360px, calc(100vw - 32px));
+}
+.fileActions header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.fileActions a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: inherit;
+}
+.fileActions a:hover,
+.fileActions a:focus-visible {
+  background: var(--hover);
+}
 .shortcut {
   padding-top: 16px;
 }
@@ -797,8 +806,7 @@ th {
   }
 }
 @media (max-width: 810px) {
-  .row,
-  .examples .row {
+  .row {
     grid-template-columns: minmax(130px, 2fr) 65px;
   }
   .row > :nth-child(2) {
@@ -883,11 +891,7 @@ th {
     flex-wrap: wrap;
     gap: 6px;
   }
-  .sampleToggle {
-    margin-right: 0;
-  }
-  .row,
-  .examples .row {
+  .row {
     grid-template-columns: minmax(0, 1fr);
     padding-right: 78px;
   }
@@ -909,5 +913,62 @@ th {
   }
   .picture img {
     max-width: 94vw;
+  }
+}
+@media print {
+  .app,
+  .workspace,
+  .viewer,
+  .stage {
+    display: block;
+    height: auto;
+    overflow: visible;
+    background: white;
+    color: #182032;
+    color-scheme: light;
+  }
+  .app > :not(.workspace),
+  .workspace > :not(.viewer),
+  .viewer > .tools,
+  .viewer .empty,
+  .textLayer {
+    display: none !important;
+  }
+  .mount {
+    display: block;
+    padding: 0;
+    width: 100%;
+    min-width: 0;
+    zoom: 1 !important;
+  }
+  .mount > div,
+  .picture img {
+    max-width: 100%;
+  }
+  .picture img {
+    max-height: none;
+  }
+  .pdfPage,
+  .article,
+  .source {
+    box-shadow: none;
+  }
+  .pdfPage {
+    height: auto !important;
+  }
+  .pdfPage canvas {
+    display: block;
+    height: auto;
+  }
+  .article,
+  .source {
+    width: 100%;
+    min-height: 0;
+    padding: 0;
+  }
+  .gridSheet {
+    --bg: white;
+    --line: #e6e9ef;
+    --hover: #f7f8fb;
   }
 }

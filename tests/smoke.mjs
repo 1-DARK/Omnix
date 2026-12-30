@@ -1,5 +1,4 @@
 import { chromium, webkit } from "playwright";
-import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 const browser = await (process.env.WEBKIT_PATH ? webkit : chromium).launch({
   executablePath: process.env.WEBKIT_PATH || process.env.CHROME_PATH,
@@ -14,7 +13,11 @@ try {
   await p.route("**/*", (route) => {
     const u = new URL(route.request().url());
     if (["blob:", "data:"].includes(u.protocol)) return route.continue();
-    if (u.host !== "localhost") return route.abort();
+    if (u.host === "api.github.com") return route.fulfill({ json: [] });
+    if (!["localhost", "appassets.androidplatform.net"].includes(u.host))
+      return route.abort();
+    if (u.pathname === "/_omnix/version.txt")
+      return route.fulfill({ body: "0.1.5" });
     return route.fulfill({
       path:
         "dist" +
@@ -23,37 +26,55 @@ try {
   });
   await p.goto("http://localhost/");
   await p.waitForSelector(".drop");
+  await p.getByText("Open a file to see it here.", { exact: true }).waitFor();
+  assert.equal(await p.locator(".library .item").count(), 0);
+  await p.evaluate(() =>
+    localStorage.setItem(
+      "examples",
+      JSON.stringify([
+        { path: "examples/South Island guide.pdf", size: 3588, star: true },
+      ]),
+    ),
+  );
+  await p.reload();
+  await p.getByText("Open a file to see it here.", { exact: true }).waitFor();
+  assert.equal(await p.evaluate(() => localStorage.getItem("examples")), null);
   await p.evaluate(() => document.fonts.ready);
   await p.screenshot({ path: "/tmp/omnix-home.png" });
-  for (const item of JSON.parse(readFileSync("src/examples.json"))) {
-    await p.locator('.row[title="' + item.path + '"]').click();
+  for (const name of [
+    "South Island guide.pdf",
+    "Travel brief.docx",
+    "Project timeline.csv",
+    "Alpine sunset.svg",
+    "Field notes.md",
+  ]) {
+    await p.locator("#picker").setInputFiles(`tests/fixtures/${name}`);
     try {
       await p.waitForSelector(".viewer:visible .mount:visible");
     } catch (e) {
       console.log(await p.locator("body").innerText());
       throw e;
     }
-    console.log("Opened", item.path);
-    if (item.path.endsWith(".pdf")) {
+    console.log("Opened", name);
+    if (name.endsWith(".pdf")) {
       await p.locator("#search").fill("hanging");
       await p.waitForSelector(".textLayer mark");
       assert.equal(await p.locator("select").inputValue(), "1");
       await p.getByTitle("Zoom in").click();
       await p.getByText("110%").waitFor();
     }
-    if (item.path.endsWith(".docx"))
+    if (name.endsWith(".docx"))
       await p.getByText("Travel brief", { exact: true }).waitFor();
     await p.getByTitle("Close tab").click();
-    await p.evaluate(() => {
-      localStorage.removeItem("examples");
-    });
-    await p.reload();
   }
   await p.setViewportSize({ width: 720, height: 540 });
   await p.getByTitle("Dark mode").click();
   await p.screenshot({ path: "/tmp/omnix-small.png" });
   await p.getByTitle("Grid view").click();
-  await p.locator(".cards .row").first().click();
+  await p
+    .locator(".cards .row")
+    .getByText("South Island guide.pdf", { exact: true })
+    .click();
   await p.waitForSelector("canvas");
   await p.getByTitle("Toggle bookmark").click();
   await p.getByText("Bookmarks", { exact: true }).first().click();
@@ -86,11 +107,11 @@ try {
   await p.locator("nav").getByText("Home", { exact: true }).click();
   const chooser = p.waitForEvent("filechooser");
   await p.locator(".drop").click();
-  await (await chooser).setFiles("public/examples/Field notes.md");
+  await (await chooser).setFiles("tests/fixtures/Field notes.md");
   await p.locator(".article h1").getByText("Field notes").waitFor();
   await p.screenshot({ path: "/tmp/omnix-phone.png" });
-  // Simulate the one-use handles sent by WebView on cold and warm opens.
-  await p.reload();
+  // Simulate the Android WebView origin and one-use handles on cold and warm opens.
+  await p.goto("https://appassets.androidplatform.net/index.html");
   const docxMime =
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
   await p.route("**/incoming/*", (route) => {
@@ -101,11 +122,20 @@ try {
         body: "Not a document",
         headers: { "X-Omnix-Type": docxMime },
       });
+    if (id === 6)
+      return route.fulfill({
+        path: "tests/fixtures/Field notes.md",
+        headers: {
+          "X-Omnix-Type": "text/markdown",
+          "X-Omnix-Name": "Field%20notes.md",
+          "X-Omnix-Picked": "1",
+        },
+      });
     return route.fulfill({
       path:
         id === 4
-          ? "public/examples/Travel brief.docx"
-          : "public/examples/South Island guide.pdf",
+          ? "tests/fixtures/Travel brief.docx"
+          : "tests/fixtures/South Island guide.pdf",
       contentType: "application/octet-stream",
       headers: {
         "X-Omnix-Type": id === 4 ? docxMime : "application/pdf",
@@ -136,6 +166,32 @@ try {
       await p.locator(".tab.current").getByText("Résumé (1).PDF").waitFor();
     }
   }
+  const original = "00000000-0000-4000-a000-000000000002";
+  const actions = p.getByRole("button", { name: "File actions", exact: true });
+  const menu = p.getByRole("dialog", { name: "File actions" });
+  await actions.click();
+  for (const [label, type] of [
+    ["Share file", "share"],
+    ["Save as", "save"],
+    ["Print current page", "print"],
+  ]) {
+    assert.equal(
+      await menu.getByRole("link", { name: label }).getAttribute("href"),
+      `/_omnix/file/${type}/${original}`,
+    );
+  }
+  await menu.getByRole("button", { name: "Close file actions" }).click();
+  await p.locator(".viewer:visible").getByTitle("Zoom in").click();
+  await p.emulateMedia({ media: "print" });
+  assert.equal(await actions.isVisible(), false);
+  assert.equal(
+    await p
+      .locator(".viewer:visible .mount")
+      .evaluate((el) => getComputedStyle(el).zoom),
+    "1",
+  );
+  assert.equal(await p.locator(".viewer:visible canvas").isVisible(), true);
+  await p.emulateMedia({ media: "screen" });
   await p
     .locator(".toast")
     .filter({ hasText: /Cannot read this document/ })
@@ -154,9 +210,17 @@ try {
     .locator(".toast")
     .getByText("This file does not look like a DOCX document.")
     .waitFor();
-  console.log(
-    "PDF and DOCX handoff, duplicate file names, expired grants and invalid content passed",
+  await openFromAndroid(6);
+  await p
+    .locator(".viewer:visible .article h1")
+    .getByText("Field notes")
+    .waitFor();
+  await actions.click();
+  assert.equal(
+    await menu.getByRole("link", { name: "Share file" }).getAttribute("href"),
+    "/_omnix/file/share/00000000-0000-4000-a000-000000000006",
   );
+  console.log("Android document handoff, file actions and print layout passed");
   console.log("Passed");
 } finally {
   await browser.close();
