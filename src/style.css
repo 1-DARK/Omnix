@@ -851,6 +851,10 @@ th {
   display: none;
 }
 @media (max-width: 620px) {
+  .app aside,
+  .scrim {
+    touch-action: pan-y;
+  }
   .app aside {
     display: flex;
     position: fixed;

@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from "react";
 
-const EDGE = 44;
+const EDGE = 52;
 const SWIPE = 64;
 const DIRECTION_SLOP = 12;
 const CONTROL =
@@ -49,7 +49,8 @@ export function useSidebarSwipe(
       const dy = Math.abs(current.clientY - gesture.y);
       if (dy > DIRECTION_SLOP && dy >= Math.abs(dx)) return clear();
       if (dx < -DIRECTION_SLOP) return clear();
-      if (dx > DIRECTION_SLOP && dx > dy * 1.5 && event.cancelable)
+      // Claim horizontal motion before WebView starts native document panning.
+      if (dx > 3 && dx > dy * 1.5 && event.cancelable)
         event.preventDefault();
     }
 
