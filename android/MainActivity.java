@@ -162,6 +162,7 @@ public class MainActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         root.setFitsSystemWindows(true);
         viewer = new WebView(this);
+        viewer.setOnTouchListener(new SidebarGesture(viewer));
         root.addView(viewer);
         setContentView(root);
         WebSettings settings = viewer.getSettings();
