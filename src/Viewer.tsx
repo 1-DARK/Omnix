@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useLayoutEffect, useState, useRef } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -40,10 +40,31 @@ function highlight(root: Node, query: string) {
   }
   return marks;
 }
+type ZoomFocus = {
+  host: HTMLElement;
+  x: number;
+  y: number;
+  clientX: number;
+  clientY: number;
+};
+const clampZoom = (zoom: number) =>
+  Math.min(300, Math.max(30, Math.round(zoom)));
+
+function pinchPoints(touches: TouchList) {
+  const [a, b] = [touches[0], touches[1]];
+  return {
+    distance: Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY),
+    x: (a.clientX + b.clientX) / 2,
+    y: (a.clientY + b.clientY) / 2,
+  };
+}
+
 export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
   const [doc, init] = useState<DocumentView>(),
     [page, go] = useState(0),
-    [zoom, scale] = useState(100),
+    [zoomState, scale] = useState<{ level: number; focus?: ZoomFocus }>({
+      level: 100,
+    }),
     [error, fail] = useState(""),
     [content, show] = useState<HTMLElement>(),
     [query, find] = useState(""),
@@ -51,11 +72,80 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
     [index, select] = useState(0),
     [matches, filter] = useState<number[]>([]);
   const mount = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const appliedZoom = useRef(100);
+  const lastFocus = useRef<ZoomFocus | undefined>(undefined);
+  const zoom = zoomState.level;
+  const problem = tab.error || error;
   const entry = useStore((s) => s.rows.find((r) => r.path === tab.path));
   const pages = doc?.pages || [];
   const image = category(tab.path) === "Images";
   const adjust = (delta: number) =>
-    scale((z) => (delta ? Math.min(300, Math.max(30, z + delta)) : 100));
+    scale(({ level }) => ({ level: delta ? clampZoom(level + delta) : 100 }));
+  useLayoutEffect(() => {
+    appliedZoom.current = zoomState.level;
+    const focus = zoomState.focus;
+    if (
+      !focus ||
+      focus === lastFocus.current ||
+      focus.host !== content ||
+      !active ||
+      problem
+    )
+      return;
+    lastFocus.current = focus;
+    const rect = content.getBoundingClientRect();
+    const ratio = zoomState.level / 100;
+    stage.current?.scrollBy({
+      left: rect.left + focus.x * ratio - focus.clientX,
+      top: rect.top + focus.y * ratio - focus.clientY,
+    });
+  }, [zoomState, content, active, problem]);
+  useEffect(() => {
+    const scroller = stage.current;
+    const host = content;
+    if (!scroller || !active || !host || problem) return;
+    let pinch:
+      { distance: number; level: number; x: number; y: number } | undefined;
+    const start = (event: TouchEvent) => {
+      pinch = undefined;
+      if (event.touches.length !== 2 || !event.cancelable) return;
+      const { distance, x, y } = pinchPoints(event.touches);
+      if (distance <= 0) return;
+      event.preventDefault();
+      const level = appliedZoom.current;
+      const rect = host.getBoundingClientRect();
+      pinch = {
+        distance,
+        level,
+        x: ((x - rect.left) * 100) / level,
+        y: ((y - rect.top) * 100) / level,
+      };
+    };
+    const move = (event: TouchEvent) => {
+      if (!pinch || event.touches.length !== 2) return;
+      if (event.cancelable) event.preventDefault();
+      const { distance, x, y } = pinchPoints(event.touches);
+      scale({
+        level: clampZoom((pinch.level * distance) / pinch.distance),
+        focus: { host, x: pinch.x, y: pinch.y, clientX: x, clientY: y },
+      });
+    };
+    const end = () => {
+      pinch = undefined;
+    };
+    // Active listeners cancel only two-finger gestures; single-finger scrolling stays native.
+    scroller.addEventListener("touchstart", start, { passive: false });
+    scroller.addEventListener("touchmove", move, { passive: false });
+    scroller.addEventListener("touchend", end);
+    scroller.addEventListener("touchcancel", end);
+    return () => {
+      scroller.removeEventListener("touchstart", start);
+      scroller.removeEventListener("touchmove", move);
+      scroller.removeEventListener("touchend", end);
+      scroller.removeEventListener("touchcancel", end);
+    };
+  }, [active, content, problem]);
   useEffect(() => {
     if (!tab.data) return;
     let gone = false,
@@ -166,7 +256,6 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [active, page, pages.length]);
-  const problem = tab.error || error;
   return (
     <main hidden={!active} className="viewer">
       <div className="tools">
@@ -252,7 +341,7 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
           </button>
         )}
       </div>
-      <div className="stage">
+      <div className="stage" ref={stage}>
         {(problem || !content) && (
           <div className="empty">{problem || "Opening file…"}</div>
         )}

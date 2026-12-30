@@ -666,6 +666,7 @@ dialog::backdrop {
 .stage {
   flex: 1;
   overflow: auto;
+  touch-action: pan-x pan-y;
   background: var(--side);
 }
 .mount {

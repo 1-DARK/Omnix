@@ -5,7 +5,10 @@ import android.app.Instrumentation;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.view.InputDevice;
+import android.view.MotionEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.webkit.WebView;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -13,6 +16,9 @@ import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Runs only in the CI instrumentation APK; no test hooks are shipped in Omnix. */
 public final class UpdateInstallTest extends Instrumentation {
@@ -27,7 +33,7 @@ public final class UpdateInstallTest extends Instrumentation {
         Bundle result = new Bundle();
         try {
             exerciseUpdate();
-            result.putString("stream", "\nOmnix verified the update and opened the Android update confirmation.\n");
+            result.putString("stream", "\nOmnix pinch zoom and the Android update confirmation passed.\n");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
             result.putString("stream", "\n" + android.util.Log.getStackTraceString(error));
@@ -38,6 +44,7 @@ public final class UpdateInstallTest extends Instrumentation {
     private void exerciseUpdate() throws Exception {
         Activity activity = startActivitySync(new Intent(Intent.ACTION_MAIN)
             .setClassName(APP, APP + ".MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        exercisePinch(activity);
         if (!activity.getPackageManager().canRequestPackageInstalls()) {
             throw new AssertionError("CI installer permission was not granted");
         }
@@ -91,5 +98,77 @@ public final class UpdateInstallTest extends Instrumentation {
             SystemClock.sleep(500);
         }
         throw new AssertionError("Android never presented its Update confirmation");
+    }
+
+    private void exercisePinch(Activity activity) throws Exception {
+        Field viewerField = activity.getClass().getDeclaredField("viewer");
+        viewerField.setAccessible(true);
+        WebView viewer = (WebView) viewerField.get(activity);
+        String pdf = "document.querySelector('.row[title=\"examples/South Island guide.pdf\"]')";
+        waitForJs(viewer, "Boolean(" + pdf + ")");
+        evaluate(viewer, pdf + ".click()");
+        waitForJs(viewer, "Boolean(document.querySelector('.viewer:not([hidden]) canvas'))");
+        int[] bounds = new int[4];
+        runOnMainSync(() -> {
+            viewer.getLocationOnScreen(bounds);
+            bounds[2] = viewer.getWidth();
+            bounds[3] = viewer.getHeight();
+        });
+        float x = bounds[0] + bounds[2] * 0.5f;
+        float y = bounds[1] + bounds[3] * 0.55f;
+        float radius = bounds[2] * 0.12f;
+        long start = SystemClock.uptimeMillis();
+        touch(start, MotionEvent.ACTION_DOWN, y, x - radius);
+        touch(start, MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+            y, x - radius, x + radius);
+        touch(start, MotionEvent.ACTION_MOVE, y, x - radius * 1.5f, x + radius * 1.5f);
+        String zoom = "document.querySelector('[title=\"Reset zoom\"]').textContent";
+        waitForJs(viewer, zoom + " === '150%' && visualViewport.scale === 1");
+        touch(start, MotionEvent.ACTION_MOVE, y, x - radius * 0.5f, x + radius * 0.5f);
+        waitForJs(viewer, zoom + " === '50%' && visualViewport.scale === 1");
+        touch(start, MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+            y, x - radius * 0.5f, x + radius * 0.5f);
+        touch(start, MotionEvent.ACTION_UP, y, x - radius * 0.5f);
+    }
+
+    private String evaluate(WebView viewer, String javascript) throws Exception {
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<String> value = new AtomicReference<>();
+        runOnMainSync(() -> viewer.evaluateJavascript(javascript, answer -> {
+            value.set(answer);
+            done.countDown();
+        }));
+        if (!done.await(5, TimeUnit.SECONDS)) throw new AssertionError("WebView did not respond");
+        return value.get();
+    }
+
+    private void waitForJs(WebView viewer, String condition) throws Exception {
+        for (int i = 0; i < 30; i++) {
+            if ("true".equals(evaluate(viewer, condition))) return;
+            SystemClock.sleep(200);
+        }
+        throw new AssertionError("WebView never reached: " + condition);
+    }
+
+    private void touch(long start, int action, float y, float... xs) {
+        MotionEvent.PointerProperties[] fingers = new MotionEvent.PointerProperties[xs.length];
+        MotionEvent.PointerCoords[] points = new MotionEvent.PointerCoords[xs.length];
+        for (int i = 0; i < xs.length; i++) {
+            fingers[i] = new MotionEvent.PointerProperties();
+            fingers[i].id = i;
+            fingers[i].toolType = MotionEvent.TOOL_TYPE_FINGER;
+            points[i] = new MotionEvent.PointerCoords();
+            points[i].x = xs[i];
+            points[i].y = y;
+            points[i].pressure = 1;
+            points[i].size = 1;
+        }
+        MotionEvent event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, xs.length,
+            fingers, points, 0, 0, 1, 1, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0);
+        try {
+            if (!getUiAutomation().injectInputEvent(event, true)) throw new AssertionError("Touch injection failed");
+        } finally {
+            event.recycle();
+        }
     }
 }
