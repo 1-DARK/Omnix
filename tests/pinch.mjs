@@ -22,7 +22,7 @@ try {
     });
   });
   await page.goto("http://localhost/");
-  await page.locator(".drop").waitFor();
+  await page.locator(".start .mobileOpen").waitFor();
   const cdp = await page.context().newCDPSession(page);
   const touch = (type, ...points) =>
     cdp.send("Input.dispatchTouchEvent", {
@@ -56,9 +56,15 @@ try {
   await page
     .locator("#picker")
     .setInputFiles("tests/fixtures/South Island guide.pdf");
-  await page.locator(".viewer:visible canvas").waitFor();
+  await page.locator(".viewer:visible [data-current] canvas").waitFor();
+  assert.equal(await page.locator(".pageStack > section").count(), 3);
+  assert.equal(await page.locator(".pageNav").count(), 0);
   const zoom = page.getByTitle("Reset zoom");
   const stage = page.locator(".viewer:visible .stage");
+  await page.waitForFunction(() => {
+    const stage = document.querySelector(".viewer:not([hidden]) .stage");
+    return stage.scrollWidth <= stage.clientWidth;
+  });
   await touch("touchStart", [30, 420]);
   await touch("touchStart", [30, 420], [130, 420]);
   await touch("touchMove", [130, 420], [230, 420]);
@@ -98,6 +104,7 @@ try {
   await zoom.tap();
   assert.equal(await zoom.textContent(), "100%");
 
+  // At fit width the next page is already below the first one.
   // One finger still scrolls, without changing the document zoom.
   await stage.evaluate((el) => el.scrollTo(0, 0));
   await touch("touchStart", [190, 650]);
@@ -109,6 +116,17 @@ try {
     () => document.querySelector(".viewer:not([hidden]) .stage").scrollTop > 0,
   );
   assert.equal(await zoom.textContent(), "100%");
+  await page
+    .locator('.pageStack [data-page="1"][data-current] canvas')
+    .waitFor();
+  await stage.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  await page
+    .locator('.pageStack [data-page="2"][data-current] canvas')
+    .waitFor();
+  await stage.evaluate((el) => el.scrollTo(0, 0));
+  await page
+    .locator('.pageStack [data-page="0"][data-current] canvas')
+    .waitFor();
   console.log("Sidebar swipes, pinch zoom, and one-finger scrolling passed");
 } finally {
   await browser.close();

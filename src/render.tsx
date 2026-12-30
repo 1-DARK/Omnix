@@ -5,6 +5,7 @@ import gfm from "remark-gfm";
 import DOMPurify from "dompurify";
 import Papa from "papaparse";
 import { category, type Tab } from "./files";
+import { readOfficeWorker } from "./office-worker";
 import worker from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 export type Page = {
   label: string;
@@ -60,6 +61,22 @@ export async function prepare(tab: Tab): Promise<DocumentView> {
   const data = tab.data!,
     f = tab.engine;
   const decode = () => new TextDecoder().decode(data);
+  if (f === "xls" || f === "xlsx") {
+    const worker = new Worker(
+      new URL("./spreadsheet.worker.ts", import.meta.url),
+      { type: "module" },
+    );
+    const { sheets } = await readOfficeWorker<{ sheets: Sheet[] }>(
+      worker,
+      data,
+      { format: f },
+    );
+    return { pages: sheets.flatMap(table) };
+  }
+  if (f === "ppt" || f === "pptx" || f === "odp") {
+    const { presentation } = await import("./presentation");
+    return presentation(data, f);
+  }
   if (f === "sheet" || f === "csv") {
     const sheets: Sheet[] =
       f === "sheet"

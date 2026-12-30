@@ -21,9 +21,11 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",
+    "cfb": "^1.2.2",
     "docx-preview": "^0.4.1",
     "dompurify": "^3.5.2",
     "epubjs": "^0.3.93",
+    "fflate": "^0.8.4",
     "highlight.js": "^11.13.0",
     "lucide-react": "^1.96.0",
     "papaparse": "^5.7.2",
@@ -37,6 +39,7 @@
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",
     "vite": "^7.3.8",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zustand": "^5.1.1"
   }
 }

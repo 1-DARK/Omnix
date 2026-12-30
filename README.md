@@ -5,7 +5,7 @@
   <p>Open documents, spreadsheets, images, and e-books in one read-only workspace.<br>No account needed. Your files stay on your device.</p>
   <p>
     <a href="https://github.com/1-DARK/Omnix/releases/download/v0.1.2/Omnix-macOS-Apple-Silicon.zip"><img alt="Download for Mac (Apple Silicon)" src="https://img.shields.io/badge/Download_for_Mac-Apple_Silicon-202632?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
-    <a href="https://github.com/1-DARK/Omnix/releases/download/v0.1.6/Omnix-Android.apk"><img alt="Download Android APK" src="https://img.shields.io/badge/Download_for_Android-APK-14734b?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+    <a href="https://github.com/1-DARK/Omnix/releases/download/v0.1.7/Omnix-Android.apk"><img alt="Download Android APK" src="https://img.shields.io/badge/Download_for_Android-APK-14734b?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   </p>
   <p><a href="#get-started">Get started</a> · <a href="#supported-formats">Supported formats</a> · <a href="#development">Development</a> · <a href="https://github.com/1-DARK/Omnix/releases">All releases</a></p>
   <img src="docs/images/omnix-desktop.webp" width="920" alt="Omnix displaying the South Island guide PDF, with file tabs, a library sidebar, and page, zoom, and search controls">
@@ -19,7 +19,7 @@
 
 ## Get started
 
-**Android [v0.1.6](https://github.com/1-DARK/Omnix/releases/tag/v0.1.6)** · [SHA-256](https://github.com/1-DARK/Omnix/releases/download/v0.1.6/SHA256SUMS.txt)
+**Android [v0.1.7](https://github.com/1-DARK/Omnix/releases/tag/v0.1.7)** · [SHA-256](https://github.com/1-DARK/Omnix/releases/download/v0.1.7/SHA256SUMS.txt)
 
 **Mac [v0.1.2](https://github.com/1-DARK/Omnix/releases/tag/v0.1.2)** · [SHA-256](https://github.com/1-DARK/Omnix/releases/download/v0.1.2/SHA256SUMS.txt)
 
@@ -48,8 +48,9 @@ The sidebar shows your **current version**. Starting with `0.1.2`, Omnix checks 
 | Type | macOS | Android |
 | --- | --- | --- |
 | Documents | PDF, DOCX, TXT, Markdown | PDF, DOCX, TXT, Markdown |
-| Spreadsheets | CSV, XLS, XLSX, ODS | CSV |
-| Presentations and legacy Office | DOC, RTF, ODT, PPT, PPTX, ODP with LibreOffice | — |
+| Spreadsheets | CSV, XLS, XLSX, ODS | CSV, XLS, XLSX |
+| Presentations | PPT, PPTX, ODP with LibreOffice | PPT, PPTX, ODP |
+| Legacy Office documents | DOC, RTF, ODT with LibreOffice | — |
 | Images | PNG, JPEG, SVG, WebP, GIF | PNG, JPEG, SVG, WebP, GIF |
 | Structured data | JSON, XML, YAML | JSON, XML, YAML |
 | E-books | EPUB | EPUB |
@@ -57,17 +58,18 @@ The sidebar shows your **current version**. Starting with `0.1.2`, Omnix checks 
 <details>
 <summary>Viewer behavior, privacy, and limits</summary>
 
+- On Android `0.1.7` and newer, scroll vertically through PDF and DOCX pages. Printing uses the page currently in view. Spreadsheets and presentations keep their sheet and slide controls.
 - PDF search and selection require a text layer; scanned pages aren’t OCR’d. DOCX page breaks depend on the source file. EPUB supports chapter navigation, without embedded media or publisher styling.
-- Spreadsheet previews show stored cell values, without charts, cell styling, or formula recalculation. Markdown does not load external images or links.
+- Spreadsheet previews show stored cell values, without charts, cell styling, or formula recalculation. Android presentation previews show slide text and supported embedded pictures in PPTX and ODP; PPT previews are text-only. Slide layouts, animations, and embedded media aren't reproduced. Use **Open files** to select these Office formats on Android. Markdown does not load external images or links.
 - The desktop library stores file paths, sizes, timestamps, and bookmarks in a local SQLite database. It keeps 100 recent entries plus bookmarks. Removing an entry doesn’t delete the original file. Android and browser users may need to reopen files after restarting.
-- Files are limited to 128 MiB, spreadsheet previews to 500,000 cells, and Office conversions to 90 seconds. Use trusted files. Editing, annotations, and password prompts aren't supported.
+- Files are limited to 128 MiB (32 MiB for the new Android Office previews), spreadsheet previews to 500,000 cells, presentation previews on Android to 500 slides, and desktop Office conversions to 90 seconds. Use trusted files. Editing, annotations, and password prompts aren't supported.
 - **Keyboard shortcuts** in the desktop sidebar lists the full set. Use arrow keys for page navigation and Enter or Shift+Enter to move between search matches. Result counts are for the visible page.
 
 </details>
 
 ## Development
 
-The desktop app uses **Tauri 2, Rust, React, TypeScript, Zustand, and Tailwind CSS**. Android runs the same viewer in a native WebView with a system file picker. The browser preview runs without native file access or the desktop Office and spreadsheet features.
+The desktop app uses **Tauri 2, Rust, React, TypeScript, Zustand, and Tailwind CSS**. Android runs the same viewer in a native WebView with a system file picker. The browser preview uses the same Office previews as Android, without native file access or desktop Office conversion.
 
 ### Run on desktop
 
@@ -111,6 +113,7 @@ npm run build
 npx playwright install chromium
 node tests/smoke.mjs
 node tests/pinch.mjs
+node tests/office.mjs
 node tests/updates.mjs
 ```
 

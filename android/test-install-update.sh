@@ -29,6 +29,7 @@ sign() {
 "$tools/aapt2" link -I "$platform" --manifest "$out/candidate.xml" -o "$out/candidate.apk"
 "$tools/zipalign" -f 4 "$out/candidate.apk" "$out/candidate-aligned.apk"
 sign "$out/candidate-aligned.apk" "$out/assets/candidate.apk"
+cp tests/fixtures/route.{xls,xlsx,ppt,pptx,odp} "$out/assets/"
 "$tools/aapt2" link -I "$platform" --manifest "$out/instrumentation.xml" -A "$out/assets" -o "$out/instrumentation.apk"
 javac --release 8 -classpath "$platform" -d "$out/classes" android/tests/UpdateInstallTest.java
 "$tools/d8" --lib "$platform" --min-api 26 --output "$out/dex" "$out"/classes/app/omnix/updatecheck/*.class
