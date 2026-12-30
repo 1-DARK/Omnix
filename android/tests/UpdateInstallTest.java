@@ -123,12 +123,23 @@ public final class UpdateInstallTest extends Instrumentation {
             y, x - radius, x + radius);
         touch(start, MotionEvent.ACTION_MOVE, y, x - radius * 1.5f, x + radius * 1.5f);
         String zoom = "document.querySelector('[title=\"Reset zoom\"]').textContent";
-        waitForJs(viewer, zoom + " === '150%' && visualViewport.scale === 1");
+        waitForZoom(viewer, zoom, 150);
         touch(start, MotionEvent.ACTION_MOVE, y, x - radius * 0.5f, x + radius * 0.5f);
-        waitForJs(viewer, zoom + " === '50%' && visualViewport.scale === 1");
+        waitForZoom(viewer, zoom, 50);
         touch(start, MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT),
             y, x - radius * 0.5f, x + radius * 0.5f);
         touch(start, MotionEvent.ACTION_UP, y, x - radius * 0.5f);
+    }
+
+    private void waitForZoom(WebView viewer, String zoom, int expected) throws Exception {
+        // WebView can round the injected physical pixels to whole CSS pixels.
+        try {
+            waitForJs(viewer, "Math.abs(parseFloat(" + zoom + ") - " + expected +
+                ") <= 3 && visualViewport.scale === 1");
+        } catch (AssertionError error) {
+            throw new AssertionError("Expected zoom near " + expected + "% but got " +
+                evaluate(viewer, "[" + zoom + ", visualViewport.scale]"), error);
+        }
     }
 
     private String evaluate(WebView viewer, String javascript) throws Exception {
