@@ -33,7 +33,7 @@ public final class UpdateInstallTest extends Instrumentation {
         Bundle result = new Bundle();
         try {
             exerciseUpdate();
-            result.putString("stream", "\nOmnix pinch zoom and the Android update confirmation passed.\n");
+            result.putString("stream", "\nOmnix sidebar swipes, pinch zoom, and the Android update confirmation passed.\n");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
             result.putString("stream", "\n" + android.util.Log.getStackTraceString(error));
@@ -122,10 +122,30 @@ public final class UpdateInstallTest extends Instrumentation {
         evaluate(viewer, "window.pinchEvents = []; for (const name of ['touchstart', 'touchmove', 'touchcancel', 'touchend']) " +
             "document.addEventListener(name, e => pinchEvents.push([name, e.cancelable, e.touches.length]), true)");
         SystemClock.sleep(200);
+        exerciseSidebar(viewer, bounds[0], y);
         pinch(viewer, x, y, radius, radius * 1.5f);
         waitForZoom(viewer, zoom, 150);
         pinch(viewer, x, y, radius, radius * 0.5f);
         waitForZoom(viewer, zoom, 75);
+    }
+
+    private void exerciseSidebar(WebView viewer, int width, float y) throws Exception {
+        String sidebar = "Boolean(document.querySelector('.app aside'))";
+        waitForJs(viewer, "!" + sidebar);
+        swipe(viewer, y, width * 0.10f, width * 0.50f);
+        waitForJs(viewer, sidebar);
+        swipe(viewer, y, width * 0.42f, width * 0.10f);
+        waitForJs(viewer, "!" + sidebar);
+    }
+
+    private void swipe(WebView viewer, float y, float from, float to) {
+        long start = SystemClock.uptimeMillis();
+        touch(viewer, start, MotionEvent.ACTION_DOWN, y, from);
+        for (int step = 1; step <= 5; step++) {
+            SystemClock.sleep(45);
+            touch(viewer, start, MotionEvent.ACTION_MOVE, y, from + (to - from) * step / 5);
+        }
+        touch(viewer, start, MotionEvent.ACTION_UP, y, to);
     }
 
     private void pinch(WebView viewer, float x, float y, float from, float to) {

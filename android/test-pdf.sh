@@ -91,14 +91,5 @@ for action_label in 'Share file' 'Save as' 'Print current page'; do
   adb shell input keyevent KEYCODE_BACK
 done
 
-# Wait for Omnix to regain focus after closing the system print dialog.
+# Ensure the system print UI returned focus to the viewer.
 wait_for_screen '(text|content-desc)="File actions"'
-# Start slightly inside the screen edge, away from Android's own back gesture.
-size=$(adb shell wm size | grep -Eo '[0-9]+x[0-9]+' | tail -1)
-width=${size%x*}
-height=${size#*x}
-adb shell input swipe "$((width * 11 / 100))" "$((height / 2))" "$((width / 2))" "$((height / 2))" 350
-wait_for_screen '(text|content-desc)="Close sidebar"'
-adb shell input swipe "$((width * 42 / 100))" "$((height / 2))" "$((width * 10 / 100))" "$((height / 2))" 350
-wait_for_screen '(text|content-desc)="File actions"'
-! grep -Eq '(text|content-desc)="Close sidebar"' screen.xml
