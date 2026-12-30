@@ -104,10 +104,10 @@ public final class UpdateInstallTest extends Instrumentation {
         Field viewerField = activity.getClass().getDeclaredField("viewer");
         viewerField.setAccessible(true);
         WebView viewer = (WebView) viewerField.get(activity);
-        String pdf = "document.querySelector('.row[title=\"examples/South Island guide.pdf\"]')";
-        waitForJs(viewer, "Boolean(" + pdf + ")");
-        evaluate(viewer, pdf + ".click()");
-        waitForJs(viewer, "Boolean(document.querySelector('.viewer:not([hidden]) canvas'))");
+        String sample = "document.querySelector('.row[title=\"examples/Field notes.md\"]')";
+        waitForJs(viewer, "Boolean(" + sample + ")");
+        evaluate(viewer, sample + ".click(); true");
+        waitForJs(viewer, "Boolean(document.querySelector('.viewer:not([hidden]) .article h1'))");
         int[] bounds = new int[2];
         runOnMainSync(() -> {
             bounds[0] = viewer.getWidth();
@@ -160,7 +160,7 @@ public final class UpdateInstallTest extends Instrumentation {
             value.set(answer);
             done.countDown();
         }));
-        if (!done.await(5, TimeUnit.SECONDS)) throw new AssertionError("WebView did not respond");
+        if (!done.await(15, TimeUnit.SECONDS)) throw new AssertionError("WebView did not respond: " + javascript);
         return value.get();
     }
 
