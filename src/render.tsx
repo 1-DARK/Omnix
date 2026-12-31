@@ -4,13 +4,14 @@ import Markdown from "react-markdown";
 import gfm from "remark-gfm";
 import DOMPurify from "dompurify";
 import Papa from "papaparse";
-import { category, type Tab } from "./files";
+import { category, heifPreviewUrl, type Tab } from "./files";
 import { readOfficeWorker } from "./office-worker";
 import worker from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 export type Page = {
   label: string;
   draw: (host: HTMLElement) => Promise<void>;
   text?: () => Promise<string>;
+  thumbnail?: (canvas: HTMLCanvasElement) => Promise<void>;
 };
 export type DocumentView = { pages: Page[]; dispose?: () => void };
 type Sheet = { name: string; rows: string[][] };
@@ -57,11 +58,19 @@ function table({ name, rows }: Sheet): Page[] {
     },
   );
 }
-export async function prepare(tab: Tab): Promise<DocumentView> {
+export async function prepare(
+  tab: Tab,
+  password?: (
+    submit: (password: string | Error) => void,
+    retry: boolean,
+  ) => void,
+): Promise<DocumentView> {
   const data = tab.data!,
     f = tab.engine;
   const decode = () => new TextDecoder().decode(data);
-  if (f === "xls" || f === "xlsx") {
+  if (["odt", "fb2", "cbz", "zip"].includes(f))
+    return (await import("./portable")).portable(data, f);
+  if (f === "xls" || f === "xlsx" || f === "ods") {
     const worker = new Worker(
       new URL("./spreadsheet.worker.ts", import.meta.url),
       { type: "module" },
@@ -77,15 +86,17 @@ export async function prepare(tab: Tab): Promise<DocumentView> {
     const { presentation } = await import("./presentation");
     return presentation(data, f);
   }
-  if (f === "sheet" || f === "csv") {
+  if (f === "sheet" || f === "csv" || f === "tsv") {
     const sheets: Sheet[] =
       f === "sheet"
         ? JSON.parse(decode())
         : [
             {
-              name: "CSV",
-              rows: Papa.parse<string[]>(decode(), { skipEmptyLines: true })
-                .data,
+              name: f.toUpperCase(),
+              rows: Papa.parse<string[]>(decode(), {
+                skipEmptyLines: true,
+                delimiter: f === "tsv" ? "\t" : "",
+              }).data,
             },
           ];
     return { pages: sheets.flatMap(table) };
@@ -93,17 +104,37 @@ export async function prepare(tab: Tab): Promise<DocumentView> {
   if (f === "pdf") {
     const pdf = await import("pdfjs-dist/legacy/build/pdf.mjs");
     pdf.GlobalWorkerOptions.workerSrc = worker;
-    const doc = await pdf.getDocument({
+    const task = pdf.getDocument({
       data: data.slice(0),
       cMapUrl: "/cmaps/",
       cMapPacked: true,
       standardFontDataUrl: "/standard_fonts/",
       wasmUrl: "/wasm/",
-    }).promise;
+    });
+    if (password)
+      task.onPassword = (
+        submit: (value: string | Error) => void,
+        reason: number,
+      ) =>
+        password(submit, reason === pdf.PasswordResponses.INCORRECT_PASSWORD);
+    const doc = await task.promise.catch(async (error) => {
+      await task.destroy();
+      throw error;
+    });
     return {
       dispose: () => void doc.destroy(),
       pages: Array.from({ length: doc.numPages }, (_, i) => ({
         label: "Page " + (i + 1) + " / " + doc.numPages,
+        thumbnail: async (canvas) => {
+          const page = await doc.getPage(i + 1);
+          const base = page.getViewport({ scale: 1 });
+          const viewport = page.getViewport({
+            scale: 128 / Math.max(base.width, base.height),
+          });
+          canvas.width = Math.max(1, Math.ceil(viewport.width));
+          canvas.height = Math.max(1, Math.ceil(viewport.height));
+          await page.render({ canvas, viewport }).promise;
+        },
         text: async () =>
           (await (await doc.getPage(i + 1)).getTextContent()).items
             .map((x) => ("str" in x ? x.str : ""))
@@ -196,6 +227,42 @@ export async function prepare(tab: Tab): Promise<DocumentView> {
     });
     return { pages, dispose: () => book.destroy() };
   }
+  if (f === "tif" || f === "tiff") {
+    const read = <T extends object>(page?: number) =>
+      readOfficeWorker<T>(
+        new Worker(new URL("./tiff.worker.ts", import.meta.url), {
+          type: "module",
+        }),
+        data,
+        { page },
+        "TIFF",
+      );
+    const { count } = await read<{ count: number }>();
+    return {
+      pages: Array.from({ length: count }, (_, page) => ({
+        label: `Image ${page + 1} / ${count}`,
+        draw: async (host) => {
+          const { pixels, width, height } = await read<{
+            pixels: ArrayBuffer;
+            width: number;
+            height: number;
+          }>(page);
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          canvas
+            .getContext("2d")!
+            .putImageData(
+              new ImageData(new Uint8ClampedArray(pixels), width, height),
+              0,
+              0,
+            );
+          host.className = "picture";
+          host.append(canvas);
+        },
+      })),
+    };
+  }
   if (category(tab.path) === "Images") {
     const url = URL.createObjectURL(
       new Blob([data], {
@@ -209,12 +276,21 @@ export async function prepare(tab: Tab): Promise<DocumentView> {
           label: "Image",
           draw: async (host) => {
             const img = new Image();
-            await new Promise<void>((resolve, reject) => {
-              img.onload = () => resolve();
-              img.onerror = () =>
-                reject(new Error("The image could not be loaded."));
-              img.src = url;
-            });
+            img.src = url;
+            try {
+              await img.decode();
+            } catch {
+              const heif = f === "heic" || f === "heif";
+              const preview = heif && heifPreviewUrl(tab.path);
+              const message = heif
+                ? "This device could not decode the HEIC/HEIF image."
+                : "The image could not be loaded.";
+              if (!preview) throw Error(message);
+              img.src = preview;
+              await img.decode().catch(() => {
+                throw Error(message);
+              });
+            }
             host.className = "picture";
             host.append(img);
           },

@@ -25,6 +25,8 @@ import {
   List,
   Trash2,
   ShieldCheck,
+  Settings,
+  Camera,
   ArrowDown,
   ArrowUp,
   FileSearch,
@@ -39,6 +41,10 @@ import {
   useStore,
   set,
   refresh,
+  clearLibrary,
+  androidApp,
+  isPrivate,
+  privateReading,
   change,
   load,
   close,
@@ -49,6 +55,7 @@ import {
   type Entry,
 } from "./files";
 import Viewer from "./Viewer";
+import PdfTools from "./PdfTools";
 import { useSidebarSwipe } from "./useSidebarSwipe";
 import { appRelease, findUpdate, openMacUpdate, type Update } from "./updates";
 import "@fontsource-variable/inter";
@@ -150,6 +157,15 @@ function Library() {
   const { section, rows } = useStore(),
     [query, search] = useState(""),
     [grid, layout] = useState(localStorage.layout === "grid");
+  const [quick, chooseQuick] = useState<Entry | null>(null);
+  const quickDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (quick) quickDialog.current?.showModal();
+  }, [quick]);
+  const dismissQuick = () => {
+    quickDialog.current?.close();
+    chooseQuick(null);
+  };
   const [sort, order] = useState(""),
     [asc, reverse] = useState(true);
   const list = rows.filter(
@@ -340,10 +356,27 @@ function Library() {
                 <button
                   className="row"
                   title={r.path}
-                  onClick={() => load(r.path)}
+                  onContextMenu={(event) => {
+                    if (!desktop) {
+                      event.preventDefault();
+                      chooseQuick(r);
+                      navigator.vibrate?.(12);
+                    }
+                  }}
+                  onClick={() => {
+                    if (!quick) void load(r.path);
+                  }}
                 >
                   <span>
-                    <FileIcon path={r.path} />
+                    {r.thumbnail?.startsWith("data:image/jpeg;base64,") ? (
+                      <img
+                        className="fileIcon libraryThumb"
+                        src={r.thumbnail}
+                        alt=""
+                      />
+                    ) : (
+                      <FileIcon path={r.path} />
+                    )}
                     <span className="fileName">
                       <b>{nameOf(r.path)}</b>
                       <small className="phoneOnly">
@@ -388,6 +421,45 @@ function Library() {
           </div>
         )}
       </div>
+      <dialog
+        ref={quickDialog}
+        className="quickMenu"
+        aria-label="Library file actions"
+        onCancel={() => chooseQuick(null)}
+      >
+        {quick && (
+          <>
+            <header>
+              <h2>{nameOf(quick.path)}</h2>
+              <button onClick={dismissQuick}>Close</button>
+            </header>
+            <button
+              onClick={() => {
+                dismissQuick();
+                void load(quick.path);
+              }}
+            >
+              Open file
+            </button>
+            <button
+              onClick={() => {
+                dismissQuick();
+                change(quick, !quick.star).catch(warn);
+              }}
+            >
+              {quick.star ? "Remove bookmark" : "Bookmark file"}
+            </button>
+            <button
+              onClick={() => {
+                dismissQuick();
+                change(quick).catch(warn);
+              }}
+            >
+              Remove from library
+            </button>
+          </>
+        )}
+      </dialog>
       {!!list.length && (
         <button className="phoneOnly mobileOpen floatingOpen" onClick={pick}>
           <FolderOpen />
@@ -400,8 +472,30 @@ function Library() {
 const narrow = () => matchMedia("(max-width: 620px)").matches;
 function App() {
   const { tabs, active, section, message } = useStore();
-  const [dark, theme] = useState(localStorage.theme === "dark"),
-    [collapsed, collapse] = useState(narrow),
+  const [palette, choosePalette] = useState(localStorage.theme || "system");
+  const [systemDark, setSystemDark] = useState(
+    matchMedia("(prefers-color-scheme: dark)").matches,
+  );
+  const [automatic, setAutomatic] = useState(
+    localStorage.autoUpdates !== "off",
+  );
+  const [privateMode, setPrivate] = useState(isPrivate);
+  const [dynamic, setDynamic] = useState(localStorage.dynamicColors === "on");
+  const [confirmClear, askClear] = useState(false);
+  const [pdfTools, showPdfTools] = useState(false);
+  const dark = palette === "system" ? systemDark : palette !== "light";
+  const preferences = useRef<HTMLDialogElement>(null);
+  function appearance(value: string) {
+    localStorage.theme = value;
+    choosePalette(value);
+  }
+  useEffect(() => {
+    const media = matchMedia("(prefers-color-scheme: dark)");
+    const sync = () => setSystemDark(media.matches);
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+  const [collapsed, collapse] = useState(narrow),
     [drag, dragging] = useState(false);
   const app = useRef<HTMLDivElement>(null);
   const help = useRef<HTMLDialogElement>(null);
@@ -430,7 +524,8 @@ function App() {
     appRelease()
       .then((current) => {
         setRelease(current);
-        if (current?.platform) void checkUpdates(current);
+        if (current?.platform && localStorage.autoUpdates !== "off")
+          void checkUpdates(current);
       })
       .catch(console.error);
   }, []);
@@ -445,7 +540,7 @@ function App() {
       load("browser/" + f.lastModified + "-" + f.size + "/" + f.name, f);
   }
   useEffect(() => {
-    // Remove the obsolete store for bundled files. Picked Android/web files are session-only.
+    // Remove the obsolete store for bundled sample files.
     localStorage.removeItem("examples");
     if (!desktop) return;
     refresh().catch(warn);
@@ -493,7 +588,11 @@ function App() {
     <div
       ref={app}
       className={
-        "app " + (dark ? "dark " : "") + (collapsed ? "collapsed" : "")
+        "app " +
+        (dynamic ? "dynamic " : "") +
+        (dark ? "dark " : "") +
+        (palette === "black" ? "amoled " : "") +
+        (collapsed ? "collapsed" : "")
       }
       onDragOver={(e) => {
         e.preventDefault();
@@ -508,6 +607,9 @@ function App() {
         if (!desktop) files(e.dataTransfer.files);
       }}
     >
+      {androidApp && dynamic && (
+        <link rel="stylesheet" href="/_omnix/palette.css" />
+      )}
       <input
         type="file"
         hidden
@@ -559,6 +661,40 @@ function App() {
                 );
               })}
             </nav>
+            {androidApp && (
+              <a
+                className="settingsLink cameraLink"
+                href="/_omnix/camera"
+                onClick={() => {
+                  if (narrow()) collapse(true);
+                }}
+              >
+                <Camera />
+                Scan with camera
+              </a>
+            )}
+            {!desktop && (
+              <button
+                className="settingsLink"
+                onClick={() => {
+                  showPdfTools(true);
+                  if (narrow()) collapse(true);
+                }}
+              >
+                <FileText />
+                PDF tools
+              </button>
+            )}
+            <button
+              className="settingsLink"
+              onClick={() => {
+                askClear(false);
+                preferences.current?.showModal();
+              }}
+            >
+              <Settings />
+              Settings
+            </button>
             <button className="keys" onClick={() => help.current?.showModal()}>
               <Keyboard />
               Keyboard shortcuts
@@ -642,8 +778,7 @@ function App() {
           <IconButton
             label={dark ? "Light mode" : "Dark mode"}
             onClick={() => {
-              theme(!dark);
-              localStorage.theme = dark ? "light" : "dark";
+              appearance(dark ? "light" : "dark");
             }}
           >
             {dark ? <Sun /> : <Moon />}
@@ -667,6 +802,86 @@ function App() {
         </button>
       )}
       {drag && <div className="overlay">Drop to open in Omnix</div>}
+      {pdfTools && <PdfTools close={() => showPdfTools(false)} />}
+      <dialog className="preferences" ref={preferences} aria-label="Settings">
+        <header>
+          <h2>Settings</h2>
+          <IconButton
+            label="Close settings"
+            onClick={() => preferences.current?.close()}
+          >
+            <X />
+          </IconButton>
+        </header>
+        <label>
+          Appearance
+          <select value={palette} onChange={(e) => appearance(e.target.value)}>
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+            <option value="black">AMOLED black</option>
+          </select>
+        </label>
+        {androidApp && (
+          <label>
+            Android accent colour (Android 12+)
+            <input
+              type="checkbox"
+              checked={dynamic}
+              onChange={(e) => {
+                setDynamic(e.target.checked);
+                localStorage.dynamicColors = e.target.checked ? "on" : "off";
+              }}
+            />
+          </label>
+        )}
+        <label>
+          Check for updates on startup
+          <input
+            type="checkbox"
+            checked={automatic}
+            onChange={(e) => {
+              setAutomatic(e.target.checked);
+              localStorage.autoUpdates = e.target.checked ? "on" : "off";
+            }}
+          />
+        </label>
+        {!desktop && (
+          <>
+            <label>
+              Private reading
+              <input
+                type="checkbox"
+                checked={privateMode}
+                onChange={(e) => {
+                  privateReading(e.target.checked);
+                  setPrivate(e.target.checked);
+                }}
+              />
+            </label>
+            <p>
+              Switching modes closes open tabs. Private reading does not save
+              files or reading positions.
+            </p>
+            <button
+              onClick={() => {
+                if (!confirmClear) askClear(true);
+                else
+                  clearLibrary()
+                    .then(() => {
+                      askClear(false);
+                      preferences.current?.close();
+                    })
+                    .catch(warn);
+              }}
+            >
+              {confirmClear
+                ? "Confirm: clear library and close tabs"
+                : "Clear library and reading history"}
+            </button>
+          </>
+        )}
+      </dialog>
       <dialog ref={help}>
         <header>
           <h2>Keyboard shortcuts</h2>

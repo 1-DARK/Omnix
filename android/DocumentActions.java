@@ -20,7 +20,7 @@ final class DocumentActions {
     static final int SAVE = 43;
     private static final long MAX_BYTES = 128L * 1024 * 1024;
     private static final Pattern LINK = Pattern.compile(
-        "https://appassets\\.androidplatform\\.net/_omnix/file/(share|save|print)/([0-9a-f-]{36})");
+        "https://appassets\\.androidplatform\\.net/_omnix/file/(share|save|print|print-pdf)/([0-9a-f-]{36})");
 
     private static final class Document {
         final Uri uri;
@@ -42,6 +42,31 @@ final class DocumentActions {
     void remember(String id, Uri uri, String name, String mime) {
         originals.put(id, new Document(uri, name, mime));
     }
+
+    // Decode only an already-open original. This JPEG is used for display, never for Share or Save as.
+    android.webkit.WebResourceResponse heifPreview(String id) {
+        Document doc=originals.get(id);
+        if(doc!=null && (doc.name.toLowerCase(java.util.Locale.ROOT).matches(".*\\.hei[cf]") || "image/heic".equals(doc.mime) || "image/heif".equals(doc.mime))) {
+            android.graphics.Bitmap bitmap=null;
+            try {
+                android.graphics.BitmapFactory.Options options=new android.graphics.BitmapFactory.Options();
+                options.inJustDecodeBounds=true;
+                try(InputStream in=activity.getContentResolver().openInputStream(doc.uri)){android.graphics.BitmapFactory.decodeStream(in,null,options);}
+                if(options.outWidth<=0||options.outHeight<=0)throw new IOException("Missing image decoder");
+                options.inSampleSize=1;
+                while(Math.max(options.outWidth,options.outHeight)/options.inSampleSize>2500)options.inSampleSize*=2;
+                options.inJustDecodeBounds=false;
+                try(InputStream in=activity.getContentResolver().openInputStream(doc.uri)){bitmap=android.graphics.BitmapFactory.decodeStream(in,null,options);}
+                if(bitmap==null)throw new IOException("Unsupported image");
+                java.io.ByteArrayOutputStream jpeg=new java.io.ByteArrayOutputStream();
+                if(!bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG,88,jpeg))throw new IOException("Cannot encode preview");
+                return new android.webkit.WebResourceResponse("image/jpeg",null,200,"OK",java.util.Collections.singletonMap("Cache-Control","no-store"),new java.io.ByteArrayInputStream(jpeg.toByteArray()));
+            } catch(IOException|RuntimeException ignored) { } finally { if(bitmap!=null) bitmap.recycle(); }
+        }
+        return new android.webkit.WebResourceResponse("text/plain","UTF-8",415,"Unsupported image",null,null);
+    }
+    void forget(String id) { originals.remove(id); }
+    void clear() { originals.clear(); }
 
     boolean open(Uri route, WebView viewer) {
         Matcher match = LINK.matcher(route.toString());
@@ -72,6 +97,11 @@ final class DocumentActions {
                         saving = null;
                         throw error;
                     }
+                    break;
+                case "print-pdf":
+                    PrintManager manager = activity.getSystemService(PrintManager.class);
+                    if (manager == null) throw new IllegalStateException("No print service");
+                    manager.print(document.name, new PdfPrint(activity, document.uri, document.name), null);
                     break;
                 case "print":
                     PrintManager printer = activity.getSystemService(PrintManager.class);

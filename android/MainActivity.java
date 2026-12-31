@@ -28,6 +28,25 @@ public class MainActivity extends Activity {
     private WebView viewer;
     private ApkUpdates updates;
     private DocumentActions actions;
+    private RememberedFiles remembered;
+    private LocalSpeech speech;
+    private PdfExport pdfExport;
+    private static final int CAMERA = 46;
+    private String capture;
+    private java.io.File scanDir() {return new java.io.File(getCacheDir(), "scans");}
+    private Uri scanUri(String name) {return new Uri.Builder().scheme("content").authority(getPackageName()+".scans").appendPath(name).build();}
+    private void clearScans() {java.io.File[] files=scanDir().listFiles(); if(files!=null) for(java.io.File f:files) if(!f.getName().equals(capture)) f.delete();}
+    private void photograph() {
+        if(capture!=null)return;
+        try {
+            java.io.File dir=scanDir(); if(!dir.isDirectory() && !dir.mkdirs()) throw new IOException();
+            String name=UUID.randomUUID()+".jpg"; if(!new java.io.File(dir,name).createNewFile())throw new IOException();
+            capture=name; Uri uri=scanUri(name);
+            Intent camera=new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).putExtra(android.provider.MediaStore.EXTRA_OUTPUT,uri)
+                .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            camera.setClipData(ClipData.newRawUri("Scan",uri)); startActivityForResult(camera,CAMERA);
+        } catch(IOException|RuntimeException e) { if(capture!=null)new java.io.File(scanDir(),capture).delete(); capture=null; Toast.makeText(this,"No camera available. Select an image using Open files.",Toast.LENGTH_LONG).show(); }
+    }
 
     private static final String INDEX = "https://" + HOST + "/index.html";
     private static final String INBOX = "/incoming/";
@@ -72,7 +91,7 @@ public class MainActivity extends Activity {
             }
         } else return;
 
-        if (uri == null || !"content".equals(uri.getScheme())) {
+        if (uri == null || !"content".equals(uri.getScheme()) || (getPackageName() + ".updates").equals(uri.getAuthority())) {
             showDocumentPickerHint();
             return;
         }
@@ -83,12 +102,13 @@ public class MainActivity extends Activity {
             showDocumentPickerHint();
             return;
         }
-        String mime = PDF.equalsIgnoreCase(type) ? PDF : DOCX.equalsIgnoreCase(type) ? DOCX : null;
-        if (mime == null) {
+        // Match the manifest allowlist even when another app targets this activity explicitly.
+        Intent implicit = new Intent(intent.getAction()).setPackage(getPackageName()).setType(type);
+        if (type == null || type.contains("*") || getPackageManager().resolveActivity(implicit, PackageManager.MATCH_DEFAULT_ONLY) == null) {
             showDocumentPickerHint();
             return;
         }
-        queueDocument(uri, mime);
+        queueDocument(uri, type.toLowerCase(Locale.ROOT));
     }
 
     private void queueDocument(Uri uri, String sharedMime) {
@@ -100,7 +120,7 @@ public class MainActivity extends Activity {
     }
 
     private void showDocumentPickerHint() {
-        Toast.makeText(this, "Select a PDF or Word document using Open files.", Toast.LENGTH_LONG).show();
+        Toast.makeText(this, "Save the document to your device, then choose Open files.", Toast.LENGTH_LONG).show();
     }
 
     private void deliver(String path) {
@@ -109,8 +129,11 @@ public class MainActivity extends Activity {
     }
 
     // WebView runs interception off the UI thread. Stream from the temporary URI grant.
-    private WebResourceResponse openDocument(String path) {
-        IncomingDocument document = incoming.remove(path);
+    private WebResourceResponse openDocument(String path, boolean remember) {
+        String id = path.substring(path.lastIndexOf('/') + 1);
+        boolean saved = path.startsWith("/saved/");
+        Uri stored = saved ? remembered.resolve(id) : null;
+        IncomingDocument document = saved ? (stored == null ? null : new IncomingDocument(stored, null)) : incoming.remove(path);
         if (document != null) {
             Uri uri = document.uri;
             String name = PDF.equals(document.sharedMime) ? "Document.pdf" :
@@ -132,7 +155,10 @@ public class MainActivity extends Activity {
                     headers.put("X-Omnix-Name", Uri.encode(name));
                     headers.put("X-Omnix-Type", mime);
                     if (picked) headers.put("X-Omnix-Picked", "1");
-                    actions.remember(path.substring(INBOX.length()), uri, name, mime);
+                    boolean supported = name.toLowerCase(Locale.ROOT).matches(".*\\.(pdf|docx|txt|md|markdown|csv|tsv|xls|xlsx|ods|ppt|pptx|odp|odt|epub|fb2|cbz|zip|png|jpe?g|svg|webp|gif|avif|bmp|heic|heif|tiff?|json|xml|ya?ml|html|js|css|py|log)");
+                    String stable = saved ? id : picked && supported && remember ? remembered.remember(uri) : null;
+                    if (stable != null) headers.put("X-Omnix-Saved", stable);
+                    actions.remember(stable == null ? id : stable, uri, name, mime);
                     return new WebResourceResponse("application/octet-stream", null, 200, "OK", headers, stream);
                 }
             } catch (IOException | RuntimeException ignored) { }
@@ -157,11 +183,15 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        capture=saved==null?null:saved.getString("pendingScan");clearScans();
         updates = new ApkUpdates(this, saved);
         actions = new DocumentActions(this);
+        remembered = new RememberedFiles(this);
+        speech = new LocalSpeech(this);
         FrameLayout root = new FrameLayout(this);
         root.setFitsSystemWindows(true);
         viewer = new WebView(this);
+        pdfExport = new PdfExport(this, viewer);
         viewer.setOnTouchListener(new SidebarGesture(viewer));
         root.addView(viewer);
         setContentView(root);
@@ -180,7 +210,11 @@ public class MainActivity extends Activity {
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
                 if (request.isForMainFrame() && request.hasGesture() && "GET".equals(request.getMethod())) {
-                    if (!actions.open(request.getUrl(), v)) updates.open(request.getUrl());
+                    String url = request.getUrl().toString();
+                    if (("https://" + HOST + "/_omnix/camera").equals(url)) photograph();
+                    else if (("https://" + HOST + "/_omnix/speech/read").equals(url)) speech.read(v);
+                    else if (("https://" + HOST + "/_omnix/speech/stop").equals(url)) speech.stop();
+                    else if (!pdfExport.open(request.getUrl()) && !actions.open(request.getUrl(), v)) updates.open(request.getUrl());
                 }
                 return true;
             }
@@ -193,8 +227,26 @@ public class MainActivity extends Activity {
                 if ("https".equals(uri.getScheme()) && HOST.equals(uri.getHost()) &&
                     path != null && path.startsWith("/") && !path.contains("..")) {
                     try {
-                        if (path.startsWith(INBOX) && "GET".equals(request.getMethod()) &&
-                                !request.isForMainFrame()) return openDocument(path);
+                        if (!request.isForMainFrame() && "GET".equals(request.getMethod()) &&
+                                (path.startsWith(INBOX) || path.matches("/saved/[a-f0-9-]{36}")))
+                            return openDocument(path, !"1".equals(uri.getQueryParameter("private")));
+                        if (!request.isForMainFrame() && "POST".equals(request.getMethod()) &&
+                                path.matches("/_omnix/forget/(all|[a-f0-9-]{36})")) {
+                            String id = uri.getLastPathSegment();
+                            if ("all".equals(id)) { remembered.clear(); actions.clear(); v.post(() -> { speech.stop(); clearScans(); v.clearCache(true); }); } else { remembered.forget(id); actions.forget(id); }
+                            return new WebResourceResponse("text/plain", "UTF-8", new ByteArrayInputStream(new byte[0]));
+                        }
+                        if (!request.isForMainFrame() && "GET".equals(request.getMethod()) && path.matches("/_omnix/heif/[a-f0-9-]{36}"))
+                            return actions.heifPreview(uri.getLastPathSegment());
+                        if ("/_omnix/palette.css".equals(path)) {
+                            String css = "";
+                            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                                int day = getColor(android.R.color.system_accent1_600) & 0xffffff;
+                                int night = getColor(android.R.color.system_accent1_200) & 0xffffff;
+                                css = String.format(Locale.ROOT, ".app.dynamic{--blue:#%06x}.app.dynamic.dark{--blue:#%06x}.app.dynamic .mobileOpen{background:var(--blue)}", day, night);
+                            }
+                            return new WebResourceResponse("text/css", "UTF-8", new ByteArrayInputStream(css.getBytes(StandardCharsets.UTF_8)));
+                        }
                         if (VERSION.equals(path)) {
                             String version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
                             return new WebResourceResponse("text/plain", "UTF-8",
@@ -229,6 +281,7 @@ public class MainActivity extends Activity {
                 pending = callback;
                 Intent open = new Intent(Intent.ACTION_OPEN_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
                     .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                 try {
                     startActivityForResult(open, PICK);
@@ -249,6 +302,13 @@ public class MainActivity extends Activity {
             updates.onPermissionResult();
             return;
         }
+        if (code == CAMERA) {
+            if(capture!=null){ Uri uri=scanUri(capture); java.io.File image=new java.io.File(scanDir(),capture);capture=null;
+                revokeUriPermission(uri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                if(result==RESULT_OK && image.length()>0 && image.length()<=128L*1024*1024) queueDocument(uri,"image/jpeg"); else image.delete(); }
+            return;
+        }
+        if (code == PdfExport.SAVE) { pdfExport.finish(result, data); return; }
         if (code == DocumentActions.SAVE) {
             actions.finishSave(result, data);
             return;
@@ -276,16 +336,20 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onPause() {
+        speech.stop();
         updates.onPause();
         super.onPause();
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
+        state.putString("pendingScan", capture);
         updates.save(state);
         super.onSaveInstanceState(state);
     }
 
     @Override protected void onDestroy() {
+        if(isFinishing()) clearScans();
+        pdfExport.close();
         updates.destroy();
         if (pending != null) pending.onReceiveValue(null);
         viewer.destroy();

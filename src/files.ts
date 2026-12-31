@@ -12,8 +12,15 @@ export const groups: Record<string, string[]> = {
   "Developer files": ["json", "xml", "md", "markdown", "yaml", "yml"],
   "E-books": ["epub"],
 };
+if (!desktop) {
+  groups.Spreadsheets.push("tsv");
+  groups.Documents.push("zip");
+  groups["E-books"].push("fb2", "cbz");
+  groups.Images.push("bmp", "avif", "tif", "tiff", "heic", "heif");
+  groups["Developer files"].push("html", "css", "js", "py", "log");
+}
 const desktopConversions = ["pptx", "ppt", "odp", "odt", "rtf", "doc"];
-const desktopOnly = ["odt", "rtf", "doc", "ods"];
+const desktopOnly = ["rtf", "doc"];
 export const nameOf = (p: string) => p.split(/[\\/]/).pop()!;
 export const ext = (p: string) => nameOf(p).split(".").pop()!.toLowerCase();
 export const category = (p: string) =>
@@ -22,8 +29,25 @@ export type Entry = {
   path: string;
   size: number;
   opened?: number;
+  thumbnail?: string;
   star?: boolean;
 };
+let libraryEpoch = 0;
+export const isPrivate = () => localStorage.privateReading === "1";
+const savedId = (path: string) => /^\/saved\/([a-f0-9-]{36})\//.exec(path)?.[1];
+function restoreRows(): Entry[] {
+  if (!androidApp || isPrivate()) return [];
+  try {
+    return JSON.parse(localStorage.savedLibrary || "[]")
+      .filter(
+        (row: Entry) =>
+          row && typeof row.path === "string" && savedId(row.path),
+      )
+      .slice(0, 100);
+  } catch {
+    return [];
+  }
+}
 export type Tab = {
   path: string;
   data?: ArrayBuffer;
@@ -36,26 +60,95 @@ export const useStore = create<{
   section: string;
   rows: Entry[];
   message: string;
-}>(() => ({ tabs: [], active: "", section: "Home", rows: [], message: "" }));
+}>(() => ({
+  tabs: [],
+  active: "",
+  section: "Home",
+  rows: restoreRows(),
+  message: "",
+}));
 export const set = useStore.setState;
 const get = useStore.getState;
 export const warn = (e: unknown) => set({ message: String(e) });
+function persistRows() {
+  if (androidApp && !isPrivate())
+    localStorage.savedLibrary = JSON.stringify(
+      get().rows.filter((r) => savedId(r.path)),
+    );
+}
+export function rememberThumbnail(path: string, url: string) {
+  if (
+    desktop ||
+    isPrivate() ||
+    !url.startsWith("data:image/jpeg;base64,") ||
+    url.length > 12500
+  )
+    return;
+  set(({ rows }) => ({
+    rows: rows.map((r) => (r.path === path ? { ...r, thumbnail: url } : r)),
+  }));
+  try {
+    persistRows();
+  } catch {
+    /* Thumbnails are optional. */
+  }
+}
+export async function clearLibrary() {
+  libraryEpoch++;
+  if (androidApp && !(await fetch("/_omnix/forget/all", { method: "POST" })).ok)
+    throw Error("Could not clear saved file access.");
+  localStorage.removeItem("savedLibrary");
+  localStorage.removeItem("readingPositions");
+  sessionFiles.clear();
+  set({ rows: [], active: "", tabs: [] });
+}
+export function privateReading(on: boolean) {
+  libraryEpoch++;
+  localStorage.privateReading = on ? "1" : "0";
+  sessionFiles.clear();
+  set({ rows: restoreRows(), tabs: [], active: "" });
+}
 export async function refresh() {
   if (desktop) set({ rows: await invoke<Entry[]>("history") });
 }
 export async function change(entry: Entry, star?: boolean) {
   if (!desktop) {
+    const epoch = libraryEpoch;
+    if (isPrivate()) return;
+    if (star === undefined && androidApp && savedId(entry.path)) {
+      if (
+        !(
+          await fetch("/_omnix/forget/" + savedId(entry.path), {
+            method: "POST",
+          })
+        ).ok
+      )
+        throw Error("Could not remove file access.");
+    }
+    if (epoch !== libraryEpoch) return;
+    if (star === undefined) {
+      sessionFiles.delete(entry.path);
+      try {
+        const positions = JSON.parse(localStorage.readingPositions || "{}");
+        delete positions[entry.path];
+        localStorage.readingPositions = JSON.stringify(positions);
+      } catch {
+        /* No position stored. */
+      }
+    }
     set(({ rows }) => {
       const rest = rows.filter((r) => r.path !== entry.path);
       if (star !== undefined) rest.push({ ...entry, star });
       return { rows: rest.sort((a, b) => (b.opened ?? 0) - (a.opened ?? 0)) };
     });
+    persistRows();
     return;
   }
   await invoke("update", { path: entry.path, star: star ?? null });
   await refresh();
 }
 export function close(path: string) {
+  if (isPrivate()) sessionFiles.delete(path);
   const { tabs, active } = get(),
     idx = tabs.findIndex((t) => t.path === path);
   const left = tabs.filter((t) => t.path !== path);
@@ -66,10 +159,15 @@ export function close(path: string) {
 }
 const sessionFiles = new Map<string, File>();
 export async function load(path: string, file?: File) {
-  if (file) sessionFiles.set(path, file);
-  else file = sessionFiles.get(path);
+  const epoch = libraryEpoch;
+  if (file && !savedId(path)) sessionFiles.set(path, file);
+  else if (!file) file = sessionFiles.get(path);
   if (get().tabs.some((t) => t.path === path)) {
     set({ active: path });
+    return;
+  }
+  if (!file && androidApp && savedId(path)) {
+    await incomingDocument("/saved/" + savedId(path)).catch(warn);
     return;
   }
   const format = ext(path);
@@ -98,9 +196,10 @@ export async function load(path: string, file?: File) {
     const data = file
       ? await file.arrayBuffer()
       : await invoke<ArrayBuffer>("read_file", { path });
+    if (epoch !== libraryEpoch || !get().tabs.includes(tab)) return;
     finish({ data });
     if (desktop) await refresh();
-    else
+    else if (!isPrivate())
       await change(
         { path, size: data.byteLength, opened: Date.now() },
         get().rows.find((r) => r.path === path)?.star || false,
@@ -128,18 +227,25 @@ function originalId(path: string) {
   return /^\/incoming\/([a-f0-9-]{36})(?:\/|$)/.exec(path)?.[1];
 }
 
+export function heifPreviewUrl(path: string) {
+  const id = androidApp && (originalId(path) || savedId(path));
+  return id ? `/_omnix/heif/${id}` : undefined;
+}
 export function androidFileAction(
   path: string,
-  action: "share" | "save" | "print",
+  action: "share" | "save" | "print" | "print-pdf",
 ) {
-  const id = androidApp && originalId(path);
+  const id = androidApp && (originalId(path) || savedId(path));
   return id ? `/_omnix/file/${action}/${id}` : undefined;
 }
 
 // Android hands us a one-use URL on the bundled app origin, never a filesystem path.
 async function incomingDocument(path: string) {
-  if (!originalId(path) || path.length !== "/incoming/".length + 36) return;
-  const response = await fetch(path, { cache: "no-store" });
+  const epoch = libraryEpoch;
+  if (!/^\/(incoming|saved)\/[a-f0-9-]{36}$/.test(path)) return;
+  const response = await fetch(path + (isPrivate() ? "?private=1" : ""), {
+    cache: "no-store",
+  });
   if (!response.ok || !response.body) {
     throw Error(
       "Cannot read this document. Download it first, then use Open files.",
@@ -149,24 +255,73 @@ async function incomingDocument(path: string) {
   const picked = response.headers.get("X-Omnix-Picked") === "1";
   const mime =
     response.headers.get("X-Omnix-Type") || "application/octet-stream";
-  const format =
-    mime === "application/pdf"
-      ? "pdf"
-      : mime ===
-          "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        ? "docx"
-        : null;
+  const types: Record<string, string> = {
+    "application/vnd.oasis.opendocument.text": "odt",
+    "application/vnd.oasis.opendocument.spreadsheet": "ods",
+    "application/zip": "zip",
+    "application/vnd.comicbook+zip": "cbz",
+    "application/x-fictionbook+xml": "fb2",
+    "application/pdf": "pdf",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+      "docx",
+    "application/vnd.ms-excel": "xls",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+    "application/vnd.ms-powerpoint": "ppt",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation":
+      "pptx",
+    "application/vnd.oasis.opendocument.presentation": "odp",
+    "application/epub+zip": "epub",
+    "text/plain": "txt",
+    "text/csv": "csv",
+    "text/markdown": "md",
+    "text/tab-separated-values": "tsv",
+    "text/html": "html",
+    "text/css": "css",
+    "text/javascript": "js",
+    "application/javascript": "js",
+    "application/json": "json",
+    "application/xml": "xml",
+    "text/xml": "xml",
+    "application/yaml": "yaml",
+    "text/yaml": "yaml",
+    "application/x-yaml": "yaml",
+    "image/png": "png",
+    "image/jpeg": "jpg",
+    "image/gif": "gif",
+    "image/webp": "webp",
+    "image/svg+xml": "svg",
+    "image/avif": "avif",
+    "image/bmp": "bmp",
+    "image/heic": "heic",
+    "image/heif": "heif",
+    "image/tiff": "tiff",
+  };
+  const format = types[mime];
   if (!picked && !format) {
     await response.body.cancel();
-    throw Error("Only PDF and DOCX files can be opened from another app.");
+    throw Error(
+      "This shared file type is not supported. Save it and use Open files.",
+    );
   }
   const name =
     decodeURIComponent(response.headers.get("X-Omnix-Name") || "")
       .replace(/[\\/\x00-\x1f\u202a-\u202e\u2066-\u2069]/g, "_")
       .trim()
       .slice(0, 240) || (format ? `Document.${format}` : "Document");
+  const sameFormat =
+    ext(name) === format ||
+    (format === "jpg" && ext(name) === "jpeg") ||
+    (format === "tiff" && ext(name) === "tif") ||
+    (["heic", "heif"].includes(format) &&
+      ["heic", "heif"].includes(ext(name))) ||
+    (format === "yaml" && ext(name) === "yml") ||
+    (format === "md" && ext(name) === "markdown");
+  const plainTextName =
+    mime === "text/plain" &&
+    (category(name) === "Developer files" ||
+      ["txt", "csv", "tsv"].includes(ext(name)));
   const filename =
-    format && (!picked || !category(name)) && ext(name) !== format
+    format && !sameFormat && !plainTextName && (!picked || !category(name))
       ? `${name}.${format}`
       : name;
   const reader = response.body.getReader();
@@ -182,8 +337,9 @@ async function incomingDocument(path: string) {
     }
     parts.push(value);
   }
+  if (epoch !== libraryEpoch) return;
   const file = new File(parts, filename, { type: mime });
-  if (!picked && format) {
+  if (!picked && (format === "pdf" || format === "docx")) {
     const prefix = file.slice(0, format === "pdf" ? 1024 : 4);
     // DOCX is a ZIP package; the renderer parses its internal document parts.
     const valid =
@@ -196,7 +352,12 @@ async function incomingDocument(path: string) {
         `This file does not look like a ${format.toUpperCase()} document.`,
       );
   }
-  await load(path + "/" + file.name, file);
+  const stable = response.headers.get("X-Omnix-Saved");
+  const base =
+    stable && /^[a-f0-9-]{36}$/.test(stable) && !isPrivate()
+      ? "/saved/" + stable
+      : path;
+  if (epoch === libraryEpoch) await load(base + "/" + file.name, file);
 }
 
 if (!desktop) {
