@@ -5,7 +5,7 @@
   <p>Open documents, spreadsheets, images, and e-books in one read-only workspace.<br>No account needed. Your files stay on your device.</p>
   <p>
     <a href="https://github.com/1-DARK/Omnix/releases/download/v0.1.2/Omnix-macOS-Apple-Silicon.zip"><img alt="Download for Mac (Apple Silicon)" src="https://img.shields.io/badge/Download_for_Mac-Apple_Silicon-202632?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
-    <a href="https://github.com/1-DARK/Omnix/releases/download/v0.1.8/Omnix-Android.apk"><img alt="Download Android APK" src="https://img.shields.io/badge/Download_for_Android-APK-14734b?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+    <a href="https://github.com/1-DARK/Omnix/releases/download/v0.1.9/Omnix-Android.apk"><img alt="Download Android APK" src="https://img.shields.io/badge/Download_for_Android-APK-14734b?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   </p>
   <p><a href="#get-started">Get started</a> · <a href="#supported-formats">Supported formats</a> · <a href="#development">Development</a> · <a href="https://github.com/1-DARK/Omnix/releases">All releases</a></p>
   <img src="docs/images/omnix-desktop.webp" width="920" alt="Omnix displaying the South Island guide PDF, with file tabs, a library sidebar, and page, zoom, and search controls">
@@ -19,7 +19,7 @@
 
 ## Get started
 
-**Android [v0.1.8](https://github.com/1-DARK/Omnix/releases/tag/v0.1.8)** · [SHA-256](https://github.com/1-DARK/Omnix/releases/download/v0.1.8/SHA256SUMS.txt)
+**Android [v0.1.9](https://github.com/1-DARK/Omnix/releases/tag/v0.1.9)** · [SHA-256](https://github.com/1-DARK/Omnix/releases/download/v0.1.9/SHA256SUMS.txt)
 
 **Mac [v0.1.2](https://github.com/1-DARK/Omnix/releases/tag/v0.1.2)** · [SHA-256](https://github.com/1-DARK/Omnix/releases/download/v0.1.2/SHA256SUMS.txt)
 
@@ -45,12 +45,20 @@ The sidebar shows your **current version**. Starting with `0.1.2`, Omnix checks 
 
 ### New in Android 0.1.8
 
-- **Library:** Files selected with **Open files** can be remembered when their provider allows persistent read access (up to 100 grants). Recent files, bookmarks, preview images for PDFs and pictures, and page/zoom are kept locally. Direct shares are session-only. Long-press a library entry for actions. **Settings → Private reading** closes tabs and suspends history; **Clear library and reading history** also releases saved grants without deleting originals.
+- **Library:** Files selected with **Open files** can be remembered when their provider allows persistent read access (up to 100 grants). Recent files, bookmarks, preview images for PDFs and pictures, and page/zoom are kept locally. Direct shares with only a temporary grant need to be picked again after restart. Long-press a library entry for actions. **Settings → Private reading** closes tabs and suspends history; **Clear library and reading history** also releases saved grants without deleting originals.
 - **Reader:** Tap the page on a phone to hide or restore controls. Tap the page counter to scrub through a document or jump using nearby PDF thumbnails. Swipe horizontally between tabs on fit-width pages. PDFs can prompt for a password; it is not saved. Android can print an original PDF or a page range, subject to the provider and platform PDF decoder. The current-page option remains available.
 - **Camera, OCR and speech:** Choose **Scan with camera** for a full-resolution photo (no automatic cropping). Use **⋯ → Recognize text offline** on an image or PDF page for English OCR; the model ships in the APK, and the result is selectable text, not a new PDF text layer. **Read page aloud** uses an installed Android voice that does not require a network connection.
 - **PDF tools:** Open PDFs, PNGs or JPEGs, then choose **PDF tools** in the sidebar. Select and reorder inputs and page ranges, create a PDF, optionally draw highlights or a handwritten mark, and save a new copy. Markup is flattened into page content; it is not a cryptographic signature. **Compress copy** optionally creates a smaller image-only PDF: it discards text layers and links, and keeps the previous export if the result would be larger. Exports are limited to 64 MiB and 500 pages and do not edit the originals. Password-protected files are for reading, not export.
 - **Settings:** System/light/dark/AMOLED themes, optional Android 12+ accent colour, and a switch for automatic update checks. Manual checks still work.
 - **Format additions:** ODT and FB2 text, ODS and TSV tables, CBZ image pages, ZIP entry lists (no extraction), BMP, TIFF (including multi-page TIFF), WebView-supported AVIF, device-dependent HEIC/HEIF previews, plus HTML/CSS/JS/Python/log files as inert source text. Android advertises specific supported MIME types for opening and sharing. If a sender supplies an unknown MIME type, use **Open files** instead.
+
+### New in Android 0.1.9
+
+- **Share from the library:** Share the original directly from Recent, Bookmarks or the long-press menu when Omnix still has file access.
+- **Recent files:** Android keeps a Recent entry even when another app granted temporary access. Files with lasting access reopen directly; otherwise, select the original again through **Open files**. Private reading still skips history.
+- **PDF view options:** open **⋯** to rotate the view, fit the whole page or the width, or enable page-level night view. These are reading settings, not edits to the original PDF.
+- **Edit PDF:** open an unencrypted PDF and choose **⋯ → Edit PDF** to add short Latin-1 text notes, highlights, or handwritten marks and save a new PDF. This doesn't replace existing PDF text.
+- **Office previews:** Android opens DOC and RTF as formatted, reflowed previews. DOCX can use saved page breaks, Excel previews honor merged cells and saved row and column dimensions where available, and simple PPTX slides retain basic placement. Unsupported layouts fall back to a simpler preview. Full Office editing and exact layout matching are not supported.
 
 ## Supported formats (published builds)
 
@@ -59,7 +67,7 @@ The sidebar shows your **current version**. Starting with `0.1.2`, Omnix checks 
 | Documents | PDF, DOCX, TXT, Markdown | PDF, DOCX, TXT, Markdown |
 | Spreadsheets | CSV, XLS, XLSX, ODS | CSV, TSV, XLS, XLSX, ODS |
 | Presentations | PPT, PPTX, ODP with LibreOffice | PPT, PPTX, ODP |
-| Legacy Office documents | DOC, RTF, ODT with LibreOffice | ODT (text) |
+| Legacy Office documents | DOC, RTF, ODT with LibreOffice | DOC, RTF, ODT (reflowed previews) |
 | Images | PNG, JPEG, SVG, WebP, GIF | PNG, JPEG, SVG, WebP, GIF, BMP, TIFF; AVIF and HEIC/HEIF depending on device |
 | Structured data | JSON, XML, YAML | JSON, XML, YAML |
 | E-books | EPUB | EPUB, FB2, CBZ |
@@ -70,7 +78,7 @@ The sidebar shows your **current version**. Starting with `0.1.2`, Omnix checks 
 
 - On Android `0.1.7` and newer, scroll vertically through PDF and DOCX pages. Printing uses the page currently in view. Spreadsheets and presentations keep their sheet and slide controls.
 - PDF search and selection require a text layer; Android can recognize scanned English text on demand without changing the document. DOCX page breaks depend on the source file. EPUB supports chapter navigation, without embedded media or publisher styling.
-- Spreadsheet previews show stored cell values, without charts, cell styling, or formula recalculation. Android presentation previews show slide text and supported embedded pictures in PPTX and ODP; PPT previews are text-only. Slide layouts, animations, and embedded media aren't reproduced. Use **Open files** to select these Office formats on Android. Markdown does not load external images or links.
+- Spreadsheet previews show stored cell values and basic layout, without charts or formula recalculation. Android can retain basic placement for simple PPTX slides and otherwise shows text and supported embedded pictures in PPTX and ODP. PPT previews are text-only. Animations and embedded media aren't reproduced. Use **Open files** to select these Office formats on Android. Markdown does not load external images or links.
 - The desktop library stores file paths, sizes, timestamps, and bookmarks in a local SQLite database. It keeps 100 recent entries plus bookmarks. Removing an entry doesn’t delete the original file. Android and browser users may need to reopen files after restarting.
 - Files are limited to 128 MiB (32 MiB for the new Android Office previews), spreadsheet previews to 500,000 cells, presentation previews on Android to 500 slides, and desktop Office conversions to 90 seconds. Use trusted files. Use PDF tools to mark up a copy; original files are never edited in place.
 - **Keyboard shortcuts** in the desktop sidebar lists the full set. Use arrow keys for page navigation and Enter or Shift+Enter to move between search matches. Result counts are for the visible page.
@@ -126,6 +134,7 @@ node tests/pinch.mjs
 node tests/office.mjs
 node tests/reader-settings.mjs
 node tests/pdf-tools.mjs
+node tests/pdf-view-edit.mjs
 node tests/updates.mjs
 ```
 

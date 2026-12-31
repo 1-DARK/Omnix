@@ -7,7 +7,7 @@ import android.net.Uri;
 import java.util.Map;
 import java.util.UUID;
 
-/** Only picker-selected documents are eligible; never persist incoming share grants. */
+/** Stores original URIs only when Android accepts a persistable read grant. */
 final class RememberedFiles {
     private final Context context;
     private final SharedPreferences files;

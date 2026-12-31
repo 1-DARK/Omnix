@@ -5,26 +5,31 @@ import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 type Point = { x: number; y: number };
 type Stroke = {
   page: number;
-  tool: "highlight" | "ink";
+  tool: "highlight" | "ink" | "text";
+  text?: string;
+  angle?: number;
   points: Point[];
   width: number;
 };
 export default function PdfMarkup({
   bytes,
+  initialPage = 1,
   apply,
   cancel,
 }: {
   bytes: Uint8Array<ArrayBuffer>;
+  initialPage?: number;
   apply: (v: Uint8Array<ArrayBuffer>) => void;
   cancel: () => void;
 }) {
   const [doc, load] = useState<PDFDocumentProxy>(),
-    [page, setPage] = useState(1),
+    [page, setPage] = useState(initialPage),
     [tool, choose] = useState<Stroke["tool"]>("highlight");
   const [strokes, setStrokes] = useState<Stroke[]>([]),
     [draft, setDraft] = useState<Stroke | null>(null),
     [error, fail] = useState(""),
     [busy, wait] = useState(false);
+  const [note, setNote] = useState("");
   const [viewport, view] = useState<PageViewport | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const path = useRef<Stroke | null>(null);
@@ -92,14 +97,27 @@ export default function PdfMarkup({
   async function save() {
     wait(true);
     try {
-      const { PDFDocument, rgb } = await import("pdf-lib");
+      const { PDFDocument, rgb, degrees, StandardFonts } =
+        await import("pdf-lib");
       const output = await PDFDocument.load(bytes);
       const pages = output.getPages();
+      const font = strokes.some((s) => s.tool === "text")
+        ? await output.embedFont(StandardFonts.Helvetica)
+        : undefined;
       for (const s of strokes) {
         const p = pages[s.page - 1],
           a = s.points[0],
           b = s.points[s.points.length - 1];
-        if (s.tool === "highlight")
+        if (s.tool === "text" && font)
+          p.drawText(s.text!, {
+            x: a.x,
+            y: a.y,
+            rotate: degrees(s.angle ?? 0),
+            font,
+            size: 14,
+            color: rgb(0.06, 0.13, 0.3),
+          });
+        else if (s.tool === "highlight")
           p.drawRectangle({
             x: Math.min(a.x, b.x),
             y: Math.min(a.y, b.y),
@@ -152,6 +170,9 @@ export default function PdfMarkup({
         <button aria-pressed={tool === "ink"} onClick={() => choose("ink")}>
           Pen / sign
         </button>
+        <button aria-pressed={tool === "text"} onClick={() => choose("text")}>
+          Add text
+        </button>
         <button
           disabled={busy || !strokes.length}
           onClick={() => setStrokes((s) => s.slice(0, -1))}
@@ -162,16 +183,60 @@ export default function PdfMarkup({
       <p>
         {tool === "highlight"
           ? "Drag across the area to highlight."
-          : "Draw with your finger or stylus. A handwritten mark is not a digital signature."}
+          : tool === "text"
+            ? "Type a short note, then tap its position on the page."
+            : "Draw with your finger or stylus. A handwritten mark is not a digital signature."}
       </p>
-      <div className="markupPage">
+      {tool === "text" && (
+        <input
+          className="pdfNote"
+          aria-label="Text to add"
+          maxLength={120}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      )}
+      <div
+        className="markupPage"
+        style={
+          viewport
+            ? {
+                width: `min(100%, ${(48 * viewport.width) / viewport.height}vh)`,
+              }
+            : undefined
+        }
+      >
         <div ref={host} />
         {viewport && (
           <svg
             aria-label="Draw on page"
+            preserveAspectRatio="none"
             viewBox={`0 0 ${viewport.width} ${viewport.height}`}
             onPointerDown={(e) => {
               if (busy || path.current || strokes.length >= 300) return;
+              if (tool === "text") {
+                const text = note.trim();
+                if (!text) return;
+                if (!/^[\x20-\x7e\u00a0-\u00ff]+$/.test(text)) {
+                  fail("Use Latin-1 letters and punctuation in PDF notes.");
+                  return;
+                }
+                fail("");
+                const anchor = point(e);
+                setStrokes((values) => [
+                  ...values,
+                  {
+                    page,
+                    tool,
+                    points: [anchor],
+                    text,
+                    angle: viewport.rotation,
+                    width: 0,
+                  },
+                ]);
+                setNote("");
+                return;
+              }
               e.currentTarget.setPointerCapture(e.pointerId);
               const s = {
                 page,
@@ -215,6 +280,19 @@ export default function PdfMarkup({
                 const points = s.points.map(coord),
                   a = points[0],
                   b = points[points.length - 1];
+                if (s.tool === "text")
+                  return (
+                    <text
+                      key={i}
+                      x={a[0]}
+                      y={a[1]}
+                      fill="#10214c"
+                      fontFamily="Helvetica, sans-serif"
+                      fontSize={14 * viewport.scale}
+                    >
+                      {s.text}
+                    </text>
+                  );
                 return s.tool === "ink" ? (
                   <polyline
                     key={i}

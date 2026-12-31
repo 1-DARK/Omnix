@@ -29,8 +29,9 @@ import {
   type Tab,
 } from "./files";
 import { prepare, type DocumentView, type Page } from "./render";
-import { pageStack } from "./pageStack";
+import { pageStack, readerInsets } from "./pageStack";
 import OcrDialog from "./OcrDialog";
+import PdfTools from "./PdfTools";
 
 function highlight(root: Node, query: string) {
   const marks: HTMLElement[] = [];
@@ -96,10 +97,23 @@ function PagePreview({ item }: { item: Page }) {
   }, [item]);
   return <span ref={box} aria-hidden="true" />;
 }
-function FileActions({ path, ocr }: { path: string; ocr?: () => void }) {
+type PdfViewOptions = { rotation: number; fitPage: boolean; night: boolean };
+function FileActions({
+  path,
+  ocr,
+  pdf,
+  changePdf,
+  edit,
+}: {
+  path: string;
+  ocr?: () => void;
+  pdf?: PdfViewOptions;
+  changePdf?: (v: PdfViewOptions) => void;
+  edit?: () => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const share = androidFileAction(path, "share");
-  if (!share && !ocr) return null;
+  if (!share && !ocr && !pdf) return null;
   const close = () => dialog.current?.close();
   return (
     <>
@@ -122,6 +136,49 @@ function FileActions({ path, ocr }: { path: string; ocr?: () => void }) {
             <X />
           </button>
         </header>
+        {edit && (
+          <button
+            onClick={() => {
+              close();
+              edit();
+            }}
+          >
+            Edit PDF
+          </button>
+        )}
+        {pdf && changePdf && (
+          <div
+            className="pdfViewOptions"
+            role="group"
+            aria-label="PDF view options"
+          >
+            <button
+              onClick={() => {
+                close();
+                changePdf({ ...pdf, rotation: (pdf.rotation + 90) % 360 });
+              }}
+            >
+              Rotate view 90°
+            </button>
+            <button
+              onClick={() => {
+                close();
+                changePdf({ ...pdf, fitPage: !pdf.fitPage });
+              }}
+            >
+              {pdf.fitPage ? "Fit width" : "Fit page"}
+            </button>
+            <button
+              aria-pressed={pdf.night}
+              onClick={() => {
+                close();
+                changePdf({ ...pdf, night: !pdf.night });
+              }}
+            >
+              Night view
+            </button>
+          </div>
+        )}
         {ocr && (
           <button
             className="ocrAction"
@@ -178,12 +235,21 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
       try {
         return JSON.parse(localStorage.readingPositions || "{}")[
           positionKey
-        ] as { page: number; zoom: number } | undefined;
+        ] as { page: number; zoom: number; pdf?: PdfViewOptions } | undefined;
       } catch {
         /* storage unavailable */
       }
     return undefined;
   });
+  const [pdfView, setPdfView] = useState<PdfViewOptions>(() => ({
+    rotation: [0, 90, 180, 270].includes(resume?.pdf?.rotation ?? 0)
+      ? (resume?.pdf?.rotation ?? 0)
+      : 0,
+    fitPage: resume?.pdf?.fitPage === true,
+    night: resume?.pdf?.night === true,
+  }));
+  const [editPage, setEditPage] = useState<number | null>(null);
+  const rotationPage = useRef(0);
   const passwordDialog = useRef<HTMLDialogElement>(null);
   const passwordReply = useRef<
     ((password: string | Error) => void) | undefined
@@ -235,18 +301,30 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
     )
       return;
     const fit = () => {
-      const width = content.offsetWidth;
-      const available = scroller.clientWidth - 22; // mobile padding plus rounding allowance
+      const mobile = matchMedia("(max-width: 620px)").matches;
+      if (!mount.current) return;
+      const inset = readerInsets(mount.current);
+      const width = content.offsetWidth,
+        height = content.offsetHeight;
+      const fitPage = tab.engine === "pdf" && pdfView.fitPage;
       content.style.zoom =
-        matchMedia("(max-width: 620px)").matches && width && available > 0
-          ? String(Math.min(1, available / width))
+        (mobile || fitPage) && width > 0 && height > 0
+          ? String(
+              Math.min(
+                1,
+                Math.max(1, scroller.clientWidth - inset.x) / width,
+                fitPage
+                  ? Math.max(1, scroller.clientHeight - inset.y) / height
+                  : 1,
+              ),
+            )
           : "";
     };
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(scroller);
     return () => observer.disconnect();
-  }, [active, content, tab.engine, continuous]);
+  }, [active, content, tab.engine, continuous, pdfView.fitPage]);
   const adjust = (delta: number) =>
     scale(({ level }) => ({ level: delta ? clampZoom(level + delta) : 100 }));
   useLayoutEffect(() => {
@@ -352,7 +430,7 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
     show(undefined);
     const host = document.createElement("div");
     singlePage
-      .draw(host)
+      .draw(host, pdfView.rotation)
       .then(() => {
         if (!gone) {
           mount.current!.replaceChildren(host);
@@ -366,7 +444,7 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
     return () => {
       gone = true;
     };
-  }, [singlePage]);
+  }, [singlePage, pdfView.rotation]);
   useLayoutEffect(() => {
     if (!continuous) return;
     const host = document.createElement("div");
@@ -380,12 +458,20 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
         setPage(index);
         setVisiblePage(pageHost);
       },
+      {
+        rotation: pdfView.rotation,
+        fitPage: pdfView.fitPage,
+        initialPage: rotationPage.current,
+      },
     );
     return () => {
       stack.current?.dispose();
       stack.current = undefined;
     };
-  }, [continuous, pages]);
+  }, [continuous, pages, pdfView.rotation]);
+  useLayoutEffect(() => {
+    stack.current?.setFitPage(pdfView.fitPage);
+  }, [pdfView.fitPage]);
   const searchHost = continuous ? visiblePage : content;
   const passwordProtected = useRef(false);
   useEffect(() => {
@@ -448,7 +534,13 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
         delete all[positionKey];
         localStorage.readingPositions = JSON.stringify(
           Object.fromEntries(
-            [...Object.entries(all), [positionKey, { page, zoom }]].slice(-100),
+            [
+              ...Object.entries(all),
+              [
+                positionKey,
+                { page, zoom, pdf: tab.engine === "pdf" ? pdfView : undefined },
+              ],
+            ].slice(-100),
           ),
         );
       } catch {
@@ -462,7 +554,7 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
       window.removeEventListener("pagehide", save);
       save();
     };
-  }, [active, page, zoom, doc, searchHost, positionKey]);
+  }, [active, page, zoom, doc, searchHost, positionKey, tab.engine, pdfView]);
   useEffect(() => {
     if (!active || !continuous) return;
     const el = stage.current!;
@@ -669,6 +761,22 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
         {searchHost && !problem && (
           <FileActions
             path={tab.path}
+            pdf={tab.engine === "pdf" ? pdfView : undefined}
+            changePdf={(next) => {
+              if (next.rotation !== pdfView.rotation)
+                rotationPage.current = page;
+              if (next.fitPage !== pdfView.fitPage) scale({ level: 100 });
+              setPdfView(next);
+            }}
+            edit={
+              !desktop &&
+              tab.engine === "pdf" &&
+              tab.path.toLowerCase().endsWith(".pdf") &&
+              tab.data &&
+              !passwordProtected.current
+                ? () => setEditPage(page + 1)
+                : undefined
+            }
             ocr={
               tab.engine === "pdf" || image
                 ? () => {
@@ -749,6 +857,12 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
           </button>
         )}
       </div>
+      {editPage !== null && active && tab.data && (
+        <PdfTools
+          initialEdit={{ bytes: tab.data, page: editPage }}
+          close={() => setEditPage(null)}
+        />
+      )}
       {active && continuous && navigation && !immersive && (
         <div className="pagePanel">
           <div className="pageScrubber">
@@ -857,7 +971,12 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
         )}
         <div
           hidden={!content || !!problem}
-          className="mount"
+          className={
+            "mount" +
+            (tab.engine === "pdf"
+              ? " pdfMount" + (pdfView.night ? " pdfNight" : "")
+              : "")
+          }
           style={{ zoom: zoom / 100 }}
           ref={mount}
         />

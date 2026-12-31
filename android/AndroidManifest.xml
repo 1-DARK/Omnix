@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="app.omnix.viewer" android:versionCode="9" android:versionName="0.1.8">
+    package="app.omnix.viewer" android:versionCode="10" android:versionName="0.1.9">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
@@ -28,6 +28,9 @@
                 <action android:name="android.intent.action.VIEW"/>
                 <action android:name="android.intent.action.SEND"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:mimeType="application/msword"/>
+                <data android:mimeType="application/rtf"/>
+                <data android:mimeType="text/rtf"/>
                 <data android:mimeType="application/vnd.ms-excel"/>
                 <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>
                 <data android:mimeType="application/vnd.ms-powerpoint"/>

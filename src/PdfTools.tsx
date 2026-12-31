@@ -7,9 +7,18 @@ declare global {
     omnixExportChunk?: (token: string, start: number) => string | null;
   }
 }
-export default function PdfTools({ close }: { close: () => void }) {
+export default function PdfTools({
+  close,
+  initialEdit,
+}: {
+  close: () => void;
+  initialEdit?: { bytes: ArrayBuffer; page: number };
+}) {
   const tabs = useStore((s) => s.tabs);
-  const [editing, edit] = useState(false);
+  const [editing, edit] = useState(Boolean(initialEdit));
+  const [original] = useState(() =>
+    initialEdit ? new Uint8Array(initialEdit.bytes) : null,
+  );
   const [compressing, compress] = useState(false),
     [progress, setProgress] = useState("");
   const [compacted, setCompacted] = useState(false);
@@ -113,19 +122,22 @@ export default function PdfTools({ close }: { close: () => void }) {
     <dialog
       ref={dialog}
       className="pdfTools"
-      aria-label="PDF tools"
+      aria-label={initialEdit ? "Edit PDF" : "PDF tools"}
       onCancel={close}
     >
       <header>
-        <h2>PDF tools</h2>
+        <h2>{initialEdit ? "Edit PDF copy" : "PDF tools"}</h2>
         <button onClick={close}>Close</button>
       </header>
       <p>
-        Combine open PDFs and images, or extract a page range into a new PDF.
-        Originals stay unchanged.
+        {initialEdit
+          ? "Add marks or text and save a new PDF. The original stays unchanged."
+          : "Combine open PDFs and images, or extract a page range into a new PDF. Originals stay unchanged."}
       </p>
-      {items.length === 0 && <p>Open a PDF, PNG or JPEG, then return here.</p>}
-      {!output && (
+      {!initialEdit && items.length === 0 && (
+        <p>Open a PDF, PNG or JPEG, then return here.</p>
+      )}
+      {!initialEdit && !output && (
         <fieldset disabled={busy}>
           {items.map((item, index) => (
             <div className="exportSource" key={item.tab.path}>
@@ -177,10 +189,11 @@ export default function PdfTools({ close }: { close: () => void }) {
           )}
         </fieldset>
       )}
-      {editing && output && (
+      {editing && (output || original) && (
         <Suspense fallback={<p>Loading editor…</p>}>
           <PdfMarkup
-            bytes={output.bytes}
+            bytes={output?.bytes ?? original!}
+            initialPage={initialEdit?.page}
             apply={(bytes) => {
               setOutput({
                 bytes,
@@ -191,7 +204,10 @@ export default function PdfTools({ close }: { close: () => void }) {
               });
               edit(false);
             }}
-            cancel={() => edit(false)}
+            cancel={() => {
+              if (initialEdit && !output) close();
+              else edit(false);
+            }}
           />
         </Suspense>
       )}
