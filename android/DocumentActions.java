@@ -34,10 +34,48 @@ final class DocumentActions {
     }
 
     private final Activity activity;
+    private final RememberedFiles remembered;
     private final ConcurrentHashMap<String, Document> originals = new ConcurrentHashMap<>();
     private Document saving;
 
-    DocumentActions(Activity activity) { this.activity = activity; }
+    DocumentActions(Activity activity, RememberedFiles remembered) {
+        this.activity = activity;
+        this.remembered = remembered;
+    }
+
+    private void share(Document document) {
+        Intent send = new Intent(Intent.ACTION_SEND).setType(document.mime)
+            .putExtra(Intent.EXTRA_STREAM, document.uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        send.setClipData(ClipData.newRawUri(document.name, document.uri));
+        activity.startActivity(Intent.createChooser(send, "Share file"));
+    }
+
+    private void shareSaved(String id, Uri uri) {
+        new Thread(() -> {
+            try {
+                String type = activity.getContentResolver().getType(uri);
+                String name = "Document";
+                try (android.database.Cursor row = activity.getContentResolver().query(uri,
+                        new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                    if (row != null && row.moveToFirst() && !row.isNull(0)) name = row.getString(0);
+                }
+                if (type == null || !type.matches("[a-zA-Z0-9!#$&^_.+-]+/[a-zA-Z0-9!#$&^_.+-]+") || "application/octet-stream".equals(type)) {
+                    int dot = name.lastIndexOf('.');
+                    type = dot < 0 ? null : android.webkit.MimeTypeMap.getSingleton()
+                        .getMimeTypeFromExtension(name.substring(dot + 1).toLowerCase(java.util.Locale.ROOT));
+                }
+                Document document = new Document(uri, name, type == null ? "application/octet-stream" : type);
+                activity.runOnUiThread(() -> {
+                    if (activity.isFinishing() || activity.isDestroyed() || !uri.equals(remembered.resolve(id))) return;
+                    try { share(document); }
+                    catch (RuntimeException error) { message("File access expired. Pick the file again to share it."); }
+                });
+            } catch (RuntimeException error) {
+                message("File access expired. Pick the file again to share it.");
+            }
+        }, "omnix-share-saved").start();
+    }
 
     void remember(String id, Uri uri, String name, String mime) {
         originals.put(id, new Document(uri, name, mime));
@@ -71,19 +109,19 @@ final class DocumentActions {
     boolean open(Uri route, WebView viewer) {
         Matcher match = LINK.matcher(route.toString());
         if (!match.matches()) return false;
-        Document document = originals.get(match.group(2));
+        String id = match.group(2);
+        String action = match.group(1);
+        Document document = originals.get(id);
         if (document == null) {
-            message("Reopen the file to use this action.");
+            Uri saved = "share".equals(action) ? remembered.resolve(id) : null;
+            if (saved != null) shareSaved(id, saved);
+            else message("Reopen the file to use this action.");
             return true;
         }
         try {
-            switch (match.group(1)) {
+            switch (action) {
                 case "share":
-                    Intent send = new Intent(Intent.ACTION_SEND).setType(document.mime)
-                        .putExtra(Intent.EXTRA_STREAM, document.uri)
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    send.setClipData(ClipData.newRawUri(document.name, document.uri));
-                    activity.startActivity(Intent.createChooser(send, "Share file"));
+                    share(document);
                     break;
                 case "save":
                     if (saving != null) break;

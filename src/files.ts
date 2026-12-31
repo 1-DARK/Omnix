@@ -20,7 +20,7 @@ if (!desktop) {
   groups["Developer files"].push("html", "css", "js", "py", "log");
 }
 const desktopConversions = ["pptx", "ppt", "odp", "odt", "rtf", "doc"];
-const desktopOnly = ["rtf", "doc"];
+
 export const nameOf = (p: string) => p.split(/[\\/]/).pop()!;
 export const ext = (p: string) => nameOf(p).split(".").pop()!.toLowerCase();
 export const category = (p: string) =>
@@ -35,15 +35,18 @@ export type Entry = {
 let libraryEpoch = 0;
 export const isPrivate = () => localStorage.privateReading === "1";
 const savedId = (path: string) => /^\/saved\/([a-f0-9-]{36})\//.exec(path)?.[1];
+function storedRows(rows: Entry[]) {
+  const eligible = rows.filter((r) => r && typeof r.path === "string");
+  // Temporary entries must not evict the history of files that have lasting access.
+  return [
+    ...eligible.filter((r) => savedId(r.path)).slice(0, 100),
+    ...eligible.filter((r) => originalId(r.path)).slice(0, 100),
+  ].sort((a, b) => (b.opened ?? 0) - (a.opened ?? 0));
+}
 function restoreRows(): Entry[] {
   if (!androidApp || isPrivate()) return [];
   try {
-    return JSON.parse(localStorage.savedLibrary || "[]")
-      .filter(
-        (row: Entry) =>
-          row && typeof row.path === "string" && savedId(row.path),
-      )
-      .slice(0, 100);
+    return storedRows(JSON.parse(localStorage.savedLibrary || "[]"));
   } catch {
     return [];
   }
@@ -72,9 +75,7 @@ const get = useStore.getState;
 export const warn = (e: unknown) => set({ message: String(e) });
 function persistRows() {
   if (androidApp && !isPrivate())
-    localStorage.savedLibrary = JSON.stringify(
-      get().rows.filter((r) => savedId(r.path)),
-    );
+    localStorage.savedLibrary = JSON.stringify(storedRows(get().rows));
 }
 export function rememberThumbnail(path: string, url: string) {
   if (
@@ -158,6 +159,14 @@ export function close(path: string) {
   });
 }
 const sessionFiles = new Map<string, File>();
+export function needsFileSelection(path: string) {
+  return androidApp && Boolean(originalId(path)) && !sessionFiles.has(path);
+}
+export function libraryShareAction(path: string) {
+  return needsFileSelection(path)
+    ? undefined
+    : androidFileAction(path, "share");
+}
 export async function load(path: string, file?: File) {
   const epoch = libraryEpoch;
   if (file && !savedId(path)) sessionFiles.set(path, file);
@@ -168,6 +177,12 @@ export async function load(path: string, file?: File) {
   }
   if (!file && androidApp && savedId(path)) {
     await incomingDocument("/saved/" + savedId(path)).catch(warn);
+    return;
+  }
+  if (!file && needsFileSelection(path)) {
+    warn(
+      "Android no longer grants access to this file. Use Open files to select it again.",
+    );
     return;
   }
   const format = ext(path);
@@ -187,8 +202,6 @@ export async function load(path: string, file?: File) {
     }));
   try {
     if (!category(path)) throw Error("This format is not supported.");
-    if (!desktop && desktopOnly.includes(format))
-      throw Error("Open this file in the Omnix desktop app.");
     if (file && file.size > 128 * 1024 * 1024)
       throw Error("Choose a file up to 128 MiB.");
     if (!file && !desktop)
@@ -199,11 +212,13 @@ export async function load(path: string, file?: File) {
     if (epoch !== libraryEpoch || !get().tabs.includes(tab)) return;
     finish({ data });
     if (desktop) await refresh();
-    else if (!isPrivate())
+    else if (!isPrivate()) {
+      const previous = get().rows.find((row) => row.path === path);
       await change(
-        { path, size: data.byteLength, opened: Date.now() },
-        get().rows.find((r) => r.path === path)?.star || false,
+        { ...previous, path, size: data.byteLength, opened: Date.now() },
+        previous?.star ?? false,
       );
+    }
   } catch (e) {
     finish({ error: String(e) });
   }
@@ -262,6 +277,9 @@ async function incomingDocument(path: string) {
     "application/vnd.comicbook+zip": "cbz",
     "application/x-fictionbook+xml": "fb2",
     "application/pdf": "pdf",
+    "application/msword": "doc",
+    "application/rtf": "rtf",
+    "text/rtf": "rtf",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
       "docx",
     "application/vnd.ms-excel": "xls",

@@ -58,11 +58,15 @@ public class MainActivity extends Activity {
     private static final class IncomingDocument {
         final Uri uri;
         final String sharedMime;
+        final boolean persistable;
 
         // The MIME type is fixed for an external share; null means a user-picked file.
-        IncomingDocument(Uri uri, String sharedMime) {
+        IncomingDocument(Uri uri, String sharedMime) { this(uri, sharedMime, sharedMime == null); }
+
+        IncomingDocument(Uri uri, String sharedMime, boolean persistable) {
             this.uri = uri;
             this.sharedMime = sharedMime;
+            this.persistable = persistable;
         }
     }
     private final ConcurrentHashMap<String, IncomingDocument> incoming = new ConcurrentHashMap<>();
@@ -108,13 +112,18 @@ public class MainActivity extends Activity {
             showDocumentPickerHint();
             return;
         }
-        queueDocument(uri, type.toLowerCase(Locale.ROOT));
+        int required = Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION;
+        queueDocument(new IncomingDocument(uri, type.toLowerCase(Locale.ROOT), (intent.getFlags() & required) == required));
     }
 
     private void queueDocument(Uri uri, String sharedMime) {
+        queueDocument(new IncomingDocument(uri, sharedMime));
+    }
+
+    private void queueDocument(IncomingDocument document) {
         // Pass only a one-use random handle into the local page. Never interpolate sender data.
         String path = INBOX + UUID.randomUUID();
-        incoming.put(path, new IncomingDocument(uri, sharedMime));
+        incoming.put(path, document);
         if (ready) deliver(path);
         else waiting.add(path);
     }
@@ -155,8 +164,8 @@ public class MainActivity extends Activity {
                     headers.put("X-Omnix-Name", Uri.encode(name));
                     headers.put("X-Omnix-Type", mime);
                     if (picked) headers.put("X-Omnix-Picked", "1");
-                    boolean supported = name.toLowerCase(Locale.ROOT).matches(".*\\.(pdf|docx|txt|md|markdown|csv|tsv|xls|xlsx|ods|ppt|pptx|odp|odt|epub|fb2|cbz|zip|png|jpe?g|svg|webp|gif|avif|bmp|heic|heif|tiff?|json|xml|ya?ml|html|js|css|py|log)");
-                    String stable = saved ? id : picked && supported && remember ? remembered.remember(uri) : null;
+                    boolean supported = name.toLowerCase(Locale.ROOT).matches(".*\\.(pdf|docx?|rtf|txt|md|markdown|csv|tsv|xls|xlsx|ods|ppt|pptx|odp|odt|epub|fb2|cbz|zip|png|jpe?g|svg|webp|gif|avif|bmp|heic|heif|tiff?|json|xml|ya?ml|html|js|css|py|log)");
+                    String stable = saved ? id : document.persistable && (supported || !picked) && remember ? remembered.remember(uri) : null;
                     if (stable != null) headers.put("X-Omnix-Saved", stable);
                     actions.remember(stable == null ? id : stable, uri, name, mime);
                     return new WebResourceResponse("application/octet-stream", null, 200, "OK", headers, stream);
@@ -185,8 +194,8 @@ public class MainActivity extends Activity {
         super.onCreate(saved);
         capture=saved==null?null:saved.getString("pendingScan");clearScans();
         updates = new ApkUpdates(this, saved);
-        actions = new DocumentActions(this);
         remembered = new RememberedFiles(this);
+        actions = new DocumentActions(this, remembered);
         speech = new LocalSpeech(this);
         FrameLayout root = new FrameLayout(this);
         root.setFitsSystemWindows(true);

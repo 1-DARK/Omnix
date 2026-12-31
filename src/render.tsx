@@ -9,19 +9,26 @@ import { readOfficeWorker } from "./office-worker";
 import worker from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 export type Page = {
   label: string;
-  draw: (host: HTMLElement) => Promise<void>;
+  draw: (host: HTMLElement, rotation?: number) => Promise<void>;
   text?: () => Promise<string>;
   thumbnail?: (canvas: HTMLCanvasElement) => Promise<void>;
 };
 export type DocumentView = { pages: Page[]; dispose?: () => void };
-type Sheet = { name: string; rows: string[][] };
+type CellRange = { s: { r: number; c: number }; e: { r: number; c: number } };
+type Sheet = {
+  name: string;
+  rows: string[][];
+  columns?: number[];
+  heights?: number[];
+  merges?: CellRange[];
+};
 function column(n: number): string {
   return (
     (n > 26 ? column(Math.floor((n - 1) / 26)) : "") +
     String.fromCharCode(65 + ((n - 1) % 26))
   );
 }
-function table({ name, rows }: Sheet): Page[] {
+function table({ name, rows, columns, heights, merges }: Sheet): Page[] {
   const width = rows.reduce((n, row) => Math.max(n, row.length), 0);
   const count = Math.max(1, Math.floor(12000 / Math.max(1, width)));
   return Array.from(
@@ -41,6 +48,41 @@ function table({ name, rows }: Sheet): Page[] {
             return;
           }
           const grid = document.createElement("table");
+          if (columns?.some(Boolean)) {
+            const group = document.createElement("colgroup");
+            group.append(document.createElement("col"));
+            for (const size of columns) {
+              const col = document.createElement("col");
+              if (Number.isFinite(size) && size > 0)
+                col.style.width = `${Math.max(20, Math.min(640, size))}px`;
+              group.append(col);
+            }
+            grid.append(group);
+          }
+          const spans = new Map<
+            number,
+            { rowSpan: number; colSpan: number } | null
+          >();
+          for (const { s, e } of merges ?? []) {
+            if (s.r < start || e.r >= start + chunk.length) continue; // don't merge across preview chunks
+            const top = s.r - start,
+              bottom = e.r - start,
+              first = top * width + s.c;
+            let overlap = false;
+            for (let y = top; y <= bottom && !overlap; y++)
+              for (let x = s.c; x <= e.c; x++)
+                if (spans.has(y * width + x)) {
+                  overlap = true;
+                  break;
+                }
+            if (overlap) continue;
+            for (let y = top; y <= bottom; y++)
+              for (let x = s.c; x <= e.c; x++) spans.set(y * width + x, null);
+            spans.set(first, {
+              rowSpan: bottom - top + 1,
+              colSpan: e.c - s.c + 1,
+            });
+          }
           const header = grid.createTHead().insertRow();
           for (let c = 0; c <= width; c++)
             header.insertCell().textContent = c ? column(c) : "";
@@ -48,8 +90,19 @@ function table({ name, rows }: Sheet): Page[] {
           chunk.forEach((cells, j) => {
             const row = body.insertRow();
             row.insertCell().textContent = String(start + j + 1);
-            for (let c = 0; c < width; c++)
-              row.insertCell().textContent = cells[c] || "";
+            const height = heights?.[start + j] ?? 0;
+            if (Number.isFinite(height) && height > 0)
+              row.style.height = `${Math.min(480, height)}px`;
+            for (let c = 0; c < width; c++) {
+              const span = spans.get(j * width + c);
+              if (span === null) continue;
+              const cell = row.insertCell();
+              cell.textContent = cells[c] || "";
+              if (span) {
+                cell.colSpan = span.colSpan;
+                cell.rowSpan = span.rowSpan;
+              }
+            }
           });
           host.className = "gridSheet";
           host.append(grid);
@@ -139,9 +192,12 @@ export async function prepare(
           (await (await doc.getPage(i + 1)).getTextContent()).items
             .map((x) => ("str" in x ? x.str : ""))
             .join(" "),
-        draw: async (host) => {
+        draw: async (host, rotation = 0) => {
           const page = await doc.getPage(i + 1),
-            viewport = page.getViewport({ scale: 1.2 });
+            viewport = page.getViewport({
+              scale: 1.2,
+              rotation: (page.rotate + rotation) % 360,
+            });
           const scale = Math.min(
             2,
             Math.sqrt(16000000 / (viewport.width * viewport.height)),
@@ -303,6 +359,8 @@ export async function prepare(
     const box = document.createElement("div");
     await renderAsync(data, box, undefined, {
       renderAltChunks: false,
+      breakPages: true,
+      ignoreLastRenderedPageBreak: false,
       useBase64URL: true,
     });
     box.querySelectorAll("a").forEach((a) => a.removeAttribute("href"));
@@ -327,7 +385,19 @@ export async function prepare(
       })),
     };
   }
-  let text = decode();
+  const legacyWord = f === "doc" || f === "rtf";
+  let text = legacyWord
+    ? (
+        await readOfficeWorker<{ markdown: string }>(
+          new Worker(new URL("./legacyWord.worker.ts", import.meta.url), {
+            type: "module",
+          }),
+          data,
+          { format: f },
+          f.toUpperCase(),
+        )
+      ).markdown
+    : decode();
   if (f === "json") {
     try {
       text = JSON.stringify(JSON.parse(text), null, 2);
@@ -340,7 +410,7 @@ export async function prepare(
       {
         label: "Document",
         draw: async (host) => {
-          if (f === "md" || f === "markdown") {
+          if (f === "md" || f === "markdown" || legacyWord) {
             host.className = "article";
             const root = createRoot(host);
             flushSync(() =>

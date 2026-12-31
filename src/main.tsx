@@ -24,6 +24,7 @@ import {
   LayoutGrid,
   List,
   Trash2,
+  Share2,
   ShieldCheck,
   Settings,
   Camera,
@@ -43,6 +44,8 @@ import {
   refresh,
   clearLibrary,
   androidApp,
+  libraryShareAction,
+  needsFileSelection,
   isPrivate,
   privateReading,
   change,
@@ -351,73 +354,88 @@ function Library() {
                 ))}
               </div>
             )}
-            {list.map((r) => (
-              <div key={r.path} className="item">
-                <button
-                  className="row"
-                  title={r.path}
-                  onContextMenu={(event) => {
-                    if (!desktop) {
-                      event.preventDefault();
-                      chooseQuick(r);
-                      navigator.vibrate?.(12);
-                    }
-                  }}
-                  onClick={() => {
-                    if (!quick) void load(r.path);
-                  }}
-                >
-                  <span>
-                    {r.thumbnail?.startsWith("data:image/jpeg;base64,") ? (
-                      <img
-                        className="fileIcon libraryThumb"
-                        src={r.thumbnail}
-                        alt=""
-                      />
-                    ) : (
-                      <FileIcon path={r.path} />
-                    )}
-                    <span className="fileName">
-                      <b>{nameOf(r.path)}</b>
-                      <small className="phoneOnly">
-                        {size(r.size)}
-                        {r.opened &&
-                          ` · ${new Date(r.opened).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`}
-                      </small>
+            {list.map((r) => {
+              const share = libraryShareAction(r.path);
+              return (
+                <div key={r.path} className={share ? "item canShare" : "item"}>
+                  <button
+                    className="row"
+                    title={r.path}
+                    onContextMenu={(event) => {
+                      if (!desktop) {
+                        event.preventDefault();
+                        chooseQuick(r);
+                        navigator.vibrate?.(12);
+                      }
+                    }}
+                    onClick={() => {
+                      if (!quick) void load(r.path);
+                    }}
+                  >
+                    <span>
+                      {r.thumbnail?.startsWith("data:image/jpeg;base64,") ? (
+                        <img
+                          className="fileIcon libraryThumb"
+                          src={r.thumbnail}
+                          alt=""
+                        />
+                      ) : (
+                        <FileIcon path={r.path} />
+                      )}
+                      <span className="fileName">
+                        <b>{nameOf(r.path)}</b>
+                        <small className="phoneOnly">
+                          {needsFileSelection(r.path)
+                            ? "Select again to reopen"
+                            : size(r.size)}
+                          {r.opened &&
+                            ` · ${new Date(r.opened).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`}
+                        </small>
+                      </span>
                     </span>
-                  </span>
-                  <span>{ext(r.path).toUpperCase()}</span>
-                  <span>{size(r.size)}</span>
-                  <span>
-                    {r.opened
-                      ? new Date(r.opened).toLocaleString(undefined, {
-                          month: "short",
-                          day: "numeric",
-                          hour: "numeric",
-                          minute: "2-digit",
-                        })
-                      : ""}
-                  </span>
-                </button>
-                <div className="actions">
-                  <IconButton
-                    label="Remove from library"
-                    onClick={() => change(r).catch(warn)}
-                  >
-                    <Trash2 />
-                  </IconButton>
-                  <IconButton
-                    label={r.star ? "Remove bookmark" : "Bookmark"}
-                    onClick={() => change(r, !r.star).catch(warn)}
-                  >
-                    <Bookmark
-                      fill={r.star ? "currentColor" : "none"}
-                      className={r.star ? "blue" : ""}
-                    />
-                  </IconButton>
+                    <span>{ext(r.path).toUpperCase()}</span>
+                    <span>{size(r.size)}</span>
+                    <span>
+                      {r.opened
+                        ? new Date(r.opened).toLocaleString(undefined, {
+                            month: "short",
+                            day: "numeric",
+                            hour: "numeric",
+                            minute: "2-digit",
+                          })
+                        : ""}
+                    </span>
+                  </button>
+                  <div className="actions">
+                    {share && (
+                      <a
+                        className="icon shareFile"
+                        href={share}
+                        aria-label={`Share ${nameOf(r.path)}`}
+                        title="Share file"
+                      >
+                        <Share2 />
+                      </a>
+                    )}
+                    <IconButton
+                      label="Remove from library"
+                      onClick={() => change(r).catch(warn)}
+                    >
+                      <Trash2 />
+                    </IconButton>
+                    <IconButton
+                      label={r.star ? "Remove bookmark" : "Bookmark"}
+                      onClick={() => change(r, !r.star).catch(warn)}
+                    >
+                      <Bookmark
+                        fill={r.star ? "currentColor" : "none"}
+                        className={r.star ? "blue" : ""}
+                      />
+                    </IconButton>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -441,6 +459,16 @@ function Library() {
             >
               Open file
             </button>
+            {libraryShareAction(quick.path) && (
+              <a
+                className="shareFile"
+                href={libraryShareAction(quick.path)}
+                onClick={dismissQuick}
+              >
+                <Share2 />
+                Share file
+              </a>
+            )}
             <button
               onClick={() => {
                 dismissQuick();

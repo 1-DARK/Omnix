@@ -13,6 +13,7 @@ try {
   const origin = "https://appassets.androidplatform.net";
   const id = "10000000-0000-4000-8000-000000000001";
   let releases = 0,
+    shared = 0,
     cleared = false;
   await page.route("**/*", (route) => {
     const url = new URL(route.request().url());
@@ -23,10 +24,22 @@ try {
     if (url.origin !== origin) return route.abort();
     if (url.pathname === "/_omnix/version.txt")
       return route.fulfill({ body: "0.1.7" });
+    if (url.pathname === "/_omnix/file/share/" + id) {
+      shared++;
+      return route.fulfill({ status: 204 });
+    }
     if (url.pathname === "/_omnix/forget/all") {
       cleared = route.request().method() === "POST";
       return route.fulfill({ body: "" });
     }
+    if (url.pathname === "/incoming/10000000-0000-4000-8000-000000000002")
+      return route.fulfill({
+        body: "Temporary document",
+        headers: {
+          "X-Omnix-Name": "Temporary.txt",
+          "X-Omnix-Type": "text/plain",
+        },
+      });
     if (url.pathname === "/incoming/" + id || url.pathname === "/saved/" + id)
       return route.fulfill({
         path: "tests/fixtures/South Island guide.pdf",
@@ -70,7 +83,43 @@ try {
       (r) => r.page === 1 && r.zoom === 110,
     ),
   );
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new CustomEvent("omnix-document", {
+        detail: "/incoming/10000000-0000-4000-8000-000000000002",
+      }),
+    ),
+  );
+  await page
+    .locator(".viewer:visible .source")
+    .getByText("Temporary document")
+    .waitFor();
   await page.reload();
+  const temporary = page
+    .locator(".library .row")
+    .filter({ hasText: "Temporary.txt" });
+  await temporary.getByText("Select again to reopen").waitFor();
+  assert.equal(
+    await page.getByRole("link", { name: "Share Temporary.txt" }).count(),
+    0,
+  );
+  await temporary.click();
+  await page.getByText(/Android no longer grants access/).click();
+  const recentShare = page.getByRole("link", {
+    name: "Share Trip.pdf",
+    exact: true,
+  });
+  await recentShare.click();
+  await page
+    .locator(".library .row")
+    .getByText("Trip.pdf", { exact: true })
+    .click({ button: "right" });
+  await page
+    .getByRole("dialog", { name: "Library file actions" })
+    .getByRole("link", { name: "Share file", exact: true })
+    .click();
+  assert.equal(shared, 2);
+  assert.equal(await page.locator(".viewer").count(), 0);
   await page.locator(".libraryTabs").getByText("Bookmarks").click();
   await page.getByText("Trip.pdf", { exact: true }).click();
   await page.locator('[data-page="1"][data-current] canvas').waitFor();

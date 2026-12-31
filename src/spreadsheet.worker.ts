@@ -34,6 +34,7 @@ function readWorkbook(data: ArrayBuffer, format: "xls" | "xlsx" | "ods") {
     type: "array",
     dense: false,
     cellFormula: false,
+    cellStyles: true,
     cellHTML: false,
     bookVBA: false,
     sheetRows: MAX_CELLS + 1,
@@ -63,7 +64,26 @@ function readWorkbook(data: ArrayBuffer, format: "xls" | "xlsx" | "ods") {
         return cell?.v == null ? "" : (cell.w ?? String(cell.v));
       }),
     );
-    return { name, rows };
+    const columns = Array.from(
+      { length: e.c + 1 },
+      (_, i) => sheet["!cols"]?.[i]?.wpx || 0,
+    );
+    const heights = Array.from(
+      { length: e.r + 1 },
+      (_, i) => sheet["!rows"]?.[i]?.hpx || 0,
+    );
+    const merges = (sheet["!merges"] || [])
+      .slice(0, 5000)
+      .filter(
+        ({ s, e: end }) =>
+          s.r >= 0 &&
+          s.c >= 0 &&
+          end.r <= e.r &&
+          end.c <= e.c &&
+          end.r >= s.r &&
+          end.c >= s.c,
+      );
+    return { name, rows, columns, heights, merges };
   });
 }
 
