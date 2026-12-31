@@ -700,7 +700,8 @@ dialog::backdrop {
   display: flex;
   justify-content: center;
 }
-.picture img {
+.picture :is(img, canvas) {
+  object-fit: contain;
   max-width: 75vw;
   max-height: 76vh;
 }
@@ -1339,11 +1340,248 @@ th {
   .pageStack > section {
     zoom: var(--relative-fit, 1);
   }
-  .picture img {
+  .picture :is(img, canvas) {
     max-width: 94vw;
   }
 }
+.app.amoled {
+  --bg: #000;
+  --side: #090909;
+  --line: #252525;
+  --hover: #202020;
+}
+.cameraLink {
+  display: flex;
+  align-items: center;
+}
+.settingsLink {
+  gap: 12px;
+  padding: 10px 12px;
+  color: var(--sub);
+  min-height: 44px;
+}
+.preferences {
+  width: min(400px, 94vw);
+}
+.preferences label,
+.preferences > button {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.preferences input {
+  accent-color: var(--blue);
+}
+.preferences p {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 12px;
+}
+.preferences > button {
+  color: var(--blue);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .quickMenu[open],
+  .preferences[open],
+  .pdfTools[open] {
+    animation: appear 0.14s ease-out;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+.quickMenu button {
+  min-height: 44px;
+}
+.quickMenu h2 {
+  overflow-wrap: anywhere;
+}
+.libraryThumb {
+  object-fit: contain;
+  border-radius: 3px;
+}
+.ocrAction {
+  min-height: 48px;
+  padding: 0 10px;
+  color: var(--blue);
+}
+.ocrDialog {
+  width: min(500px, 94vw);
+}
+.ocrDialog p {
+  margin: 12px 0;
+}
+.ocrDialog textarea {
+  width: 100%;
+  height: 35vh;
+  border: 1px solid var(--line);
+  padding: 8px;
+}
+.markupNav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+.markupNav button {
+  min-height: 40px;
+  color: var(--blue);
+}
+.markupNav [aria-pressed="true"] {
+  text-decoration: underline;
+}
+.markupPage {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: auto;
+}
+.markupPage canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 48vh;
+  width: auto;
+  height: auto;
+}
+.markupPage svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.pdfTools {
+  width: min(480px, 94vw);
+  max-height: 85dvh;
+  overflow: auto;
+}
+.pdfTools p {
+  margin: 12px 0;
+  color: var(--sub);
+}
+.exportSource {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.exportSource label {
+  overflow-wrap: anywhere;
+}
+.exportSource > input {
+  border: 1px solid var(--line);
+  padding: 8px;
+  border-radius: 8px;
+}
+.exportCTA {
+  display: inline-flex;
+  align-items: center;
+  background: var(--tint);
+  color: var(--blue);
+  font-weight: 600;
+  padding: 10px 16px;
+  margin-top: 12px;
+  border-radius: 10px;
+}
+.pagePanel {
+  background: var(--side);
+  flex: none;
+}
+.pagePreviews {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 8px 8px;
+}
+.pagePreviews button {
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+}
+.pagePreviews span {
+  display: grid;
+  place-items: center;
+  height: 56px;
+  width: 48px;
+}
+.pagePreviews canvas {
+  max-width: 100%;
+  max-height: 100%;
+}
+.pagePreviews [aria-current] {
+  color: var(--blue);
+  font-weight: 700;
+}
+dialog[aria-label="PDF password"] input {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--line);
+  margin: 8px 0;
+  padding: 8px;
+}
+dialog[aria-label="PDF password"] button {
+  display: inline-flex;
+  margin-right: 12px;
+  min-height: 44px;
+  color: var(--blue);
+}
+.viewer {
+  position: relative;
+}
+.pageScrubber {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  color: var(--sub);
+}
+.pageScrubber input {
+  flex: 1;
+  min-width: 40px;
+  accent-color: var(--blue);
+}
+.scrollBadge,
+.restoreTools {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  right: 16px;
+  background: var(--text);
+  color: var(--bg);
+  padding: 7px 12px;
+  border-radius: 16px;
+  font-size: 12px;
+}
+.scrollBadge {
+  pointer-events: none;
+}
+@media screen and (max-width: 620px) {
+  .workspace:has(.viewer.immersive:not([hidden])) > .bar,
+  .immersive > .tools {
+    display: none;
+  }
+  .pagePanel {
+    order: 1;
+  }
+}
 @media print {
+  .scrollBadge,
+  .restoreTools,
+  .pagePanel {
+    display: none !important;
+  }
   .app,
   .workspace,
   .viewer,

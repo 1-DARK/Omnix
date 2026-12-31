@@ -9,6 +9,8 @@ import {
   ArrowDown,
   ArrowUp,
   Ellipsis,
+  Volume2,
+  VolumeX,
   Share2,
   Save,
   Printer,
@@ -22,10 +24,13 @@ import {
   category,
   androidFileAction,
   desktop,
+  isPrivate,
+  rememberThumbnail,
   type Tab,
 } from "./files";
-import { prepare, type DocumentView } from "./render";
+import { prepare, type DocumentView, type Page } from "./render";
 import { pageStack } from "./pageStack";
+import OcrDialog from "./OcrDialog";
 
 function highlight(root: Node, query: string) {
   const marks: HTMLElement[] = [];
@@ -74,10 +79,27 @@ function pinchPoints(touches: TouchList) {
   };
 }
 
-function FileActions({ path }: { path: string }) {
+function PagePreview({ item }: { item: Page }) {
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    let active = true;
+    const canvas = document.createElement("canvas");
+    item
+      .thumbnail?.(canvas)
+      .then(() => {
+        if (active) box.current?.replaceChildren(canvas);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [item]);
+  return <span ref={box} aria-hidden="true" />;
+}
+function FileActions({ path, ocr }: { path: string; ocr?: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const share = androidFileAction(path, "share");
-  if (!share) return null;
+  if (!share && !ocr) return null;
   const close = () => dialog.current?.close();
   return (
     <>
@@ -100,26 +122,82 @@ function FileActions({ path }: { path: string }) {
             <X />
           </button>
         </header>
-        <a href={share} onClick={close}>
-          <Share2 /> Share file
-        </a>
-        <a href={androidFileAction(path, "save")} onClick={close}>
-          <Save /> Save as
-        </a>
-        <a href={androidFileAction(path, "print")} onClick={close}>
-          <Printer /> Print current page
-        </a>
+        {ocr && (
+          <button
+            className="ocrAction"
+            onClick={() => {
+              close();
+              ocr();
+            }}
+          >
+            Recognize text offline
+          </button>
+        )}
+        {share && (
+          <>
+            <a href="/_omnix/speech/read" onClick={close}>
+              <Volume2 />
+              Read page aloud
+            </a>
+            <a href="/_omnix/speech/stop" onClick={close}>
+              <VolumeX />
+              Stop reading aloud
+            </a>
+            <a href={share} onClick={close}>
+              <Share2 /> Share file
+            </a>
+            <a href={androidFileAction(path, "save")} onClick={close}>
+              <Save /> Save as
+            </a>
+            {path.toLowerCase().endsWith(".pdf") && (
+              <a href={androidFileAction(path, "print-pdf")} onClick={close}>
+                <Printer />
+                Print PDF or page range
+              </a>
+            )}
+            <a href={androidFileAction(path, "print")} onClick={close}>
+              <Printer /> Print current page
+            </a>
+          </>
+        )}
       </dialog>
     </>
   );
 }
 
 export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
+  const [ocrSource, setOcrSource] = useState<
+    HTMLCanvasElement | HTMLImageElement | null
+  >(null);
+  const positionKey =
+    tab.path.startsWith("/saved/") || tab.path.startsWith("browser/")
+      ? tab.path
+      : "";
+  const [resume] = useState(() => {
+    if (!isPrivate() && positionKey)
+      try {
+        return JSON.parse(localStorage.readingPositions || "{}")[
+          positionKey
+        ] as { page: number; zoom: number } | undefined;
+      } catch {
+        /* storage unavailable */
+      }
+    return undefined;
+  });
+  const passwordDialog = useRef<HTMLDialogElement>(null);
+  const passwordReply = useRef<
+    ((password: string | Error) => void) | undefined
+  >(undefined);
+  const [retryPassword, setRetryPassword] = useState(false);
+  const restore = useRef(resume?.page);
+  const [immersive, setImmersive] = useState(false);
+  const [scrolling, setScrolling] = useState(false);
+  const [navigation, setNavigation] = useState(false);
   const [doc, init] = useState<DocumentView>(),
     [page, setPage] = useState(0),
     [visiblePage, setVisiblePage] = useState<HTMLElement>(),
     [zoomState, scale] = useState<{ level: number; focus?: ZoomFocus }>({
-      level: 100,
+      level: Number.isFinite(resume?.zoom) ? clampZoom(resume!.zoom) : 100,
     }),
     [error, fail] = useState(""),
     [content, show] = useState<HTMLElement>(),
@@ -129,6 +207,7 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
     [matches, filter] = useState<number[]>([]);
   const mount = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
+  const tabSwipe = useRef<{ x: number; y: number } | null>(null);
   const appliedZoom = useRef(100);
   const lastFocus = useRef<ZoomFocus | undefined>(undefined);
   const zoom = zoomState.level;
@@ -239,16 +318,29 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
     if (!tab.data) return;
     let gone = false,
       view: DocumentView | undefined;
-    prepare(tab)
+    prepare(tab, (submit, retry) => {
+      if (gone) {
+        submit(Error("Document closed."));
+        return;
+      }
+      passwordProtected.current = true;
+      passwordReply.current = submit;
+      setRetryPassword(retry);
+      passwordDialog.current?.showModal();
+    })
       .then((v) => {
         view = v;
         if (gone) v.dispose?.();
         else if (!v.pages.length) fail("No pages found");
         else init(v);
       })
-      .catch((e) => fail(String(e)));
+      .catch((e) => {
+        if (!gone) fail(String(e));
+      });
     return () => {
       gone = true;
+      passwordReply.current?.(Error("Document closed."));
+      passwordReply.current = undefined;
       view?.dispose?.();
     };
   }, [tab]);
@@ -295,6 +387,97 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
     };
   }, [continuous, pages]);
   const searchHost = continuous ? visiblePage : content;
+  const passwordProtected = useRef(false);
+  useEffect(() => {
+    if (
+      !active ||
+      desktop ||
+      isPrivate() ||
+      passwordProtected.current ||
+      !entry ||
+      entry.thumbnail ||
+      page !== 0 ||
+      !searchHost
+    )
+      return;
+    const source = searchHost.querySelector<
+      HTMLCanvasElement | HTMLImageElement
+    >("canvas,img");
+    if (!source) return;
+    const w =
+        source instanceof HTMLImageElement ? source.naturalWidth : source.width,
+      h =
+        source instanceof HTMLImageElement
+          ? source.naturalHeight
+          : source.height;
+    if (!w || !h) return;
+    const scale = Math.min(96 / w, 96 / h);
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(w * scale));
+    c.height = Math.max(1, Math.round(h * scale));
+    try {
+      const ctx = c.getContext("2d")!;
+      ctx.fillStyle = "white";
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(source, 0, 0, c.width, c.height);
+      rememberThumbnail(tab.path, c.toDataURL("image/jpeg", 0.68));
+    } catch {
+      /* Use the file icon when no preview is available. */
+    }
+  }, [active, entry, page, searchHost, tab.path]);
+  useEffect(() => {
+    if (!searchHost || !pages.length || restore.current === undefined) return;
+    const target = Math.min(
+      pages.length - 1,
+      Math.max(0, Math.floor(restore.current) || 0),
+    );
+    restore.current = undefined;
+    if (target) go(target);
+  }, [searchHost, pages]);
+  useEffect(() => {
+    if (!doc || !positionKey || isPrivate() || !active || !searchHost) return;
+    const save = () => {
+      if (
+        isPrivate() ||
+        restore.current !== undefined ||
+        !useStore.getState().rows.some((row) => row.path === positionKey)
+      )
+        return;
+      try {
+        const all = JSON.parse(localStorage.readingPositions || "{}");
+        delete all[positionKey];
+        localStorage.readingPositions = JSON.stringify(
+          Object.fromEntries(
+            [...Object.entries(all), [positionKey, { page, zoom }]].slice(-100),
+          ),
+        );
+      } catch {
+        /* Reading does not require writable storage. */
+      }
+    };
+    const timer = setTimeout(save, 300);
+    window.addEventListener("pagehide", save);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("pagehide", save);
+      save();
+    };
+  }, [active, page, zoom, doc, searchHost, positionKey]);
+  useEffect(() => {
+    if (!active || !continuous) return;
+    const el = stage.current!;
+    let timer: ReturnType<typeof setTimeout>;
+    const onScroll = () => {
+      setScrolling(true);
+      clearTimeout(timer);
+      timer = setTimeout(() => setScrolling(false), 1100);
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      clearTimeout(timer);
+      el.removeEventListener("scroll", onScroll);
+    };
+  }, [active, continuous]);
   useEffect(() => {
     const hits = searchHost
       ? highlight(searchHost.shadowRoot || searchHost, query)
@@ -385,8 +568,71 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
     return () => window.removeEventListener("keydown", key);
   }, [active, page, pages.length]);
   return (
-    <main hidden={!active} className="viewer">
+    <main
+      hidden={!active}
+      className={"viewer" + (immersive ? " immersive" : "")}
+    >
+      <dialog
+        ref={passwordDialog}
+        aria-label="PDF password"
+        onCancel={() => {
+          passwordReply.current?.(Error("Password entry cancelled."));
+          passwordReply.current = undefined;
+        }}
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const input = e.currentTarget.elements.namedItem(
+              "password",
+            ) as HTMLInputElement;
+            const value = input.value;
+            input.value = "";
+            passwordDialog.current?.close();
+            const submit = passwordReply.current;
+            passwordReply.current = undefined;
+            submit?.(value);
+          }}
+        >
+          <h2>Unlock PDF</h2>
+          <p>
+            {retryPassword
+              ? "Incorrect password. Try again."
+              : nameOf(tab.path)}
+          </p>
+          <label>
+            Password
+            <input
+              type="password"
+              name="password"
+              required
+              autoComplete="off"
+            />
+          </label>
+          <button type="submit">Unlock</button>
+          <button
+            type="button"
+            onClick={() => {
+              passwordDialog.current?.close();
+              passwordReply.current?.(Error("Password entry cancelled."));
+              passwordReply.current = undefined;
+            }}
+          >
+            Cancel
+          </button>
+        </form>
+      </dialog>
       <div className="tools">
+        {continuous && (
+          <button
+            className="jumpPages"
+            title="Jump to page"
+            aria-expanded={navigation}
+            onClick={() => setNavigation((v) => !v)}
+          >
+            {page + 1}/{pages.length}
+          </button>
+        )}
         {pages.length > 1 && !continuous ? (
           <div className="pageNav">
             <button
@@ -420,7 +666,24 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
           <b>{nameOf(tab.path)}</b>
         )}
         <span className="toolSpacer flex-1" />
-        {searchHost && !problem && <FileActions path={tab.path} />}
+        {searchHost && !problem && (
+          <FileActions
+            path={tab.path}
+            ocr={
+              tab.engine === "pdf" || image
+                ? () => {
+                    const source = searchHost.querySelector<
+                      HTMLCanvasElement | HTMLImageElement
+                    >("canvas,img");
+                    if (source) setOcrSource(source);
+                  }
+                : undefined
+            }
+          />
+        )}
+        {ocrSource && active && (
+          <OcrDialog source={ocrSource} close={() => setOcrSource(null)} />
+        )}
         <button title="Zoom out" onClick={() => adjust(-10)}>
           <Minus />
         </button>
@@ -486,7 +749,109 @@ export default function Viewer({ tab, active }: { tab: Tab; active: boolean }) {
           </button>
         )}
       </div>
-      <div className="stage" ref={stage}>
+      {active && continuous && navigation && !immersive && (
+        <div className="pagePanel">
+          <div className="pageScrubber">
+            Page {page + 1} of {pages.length}
+            <input
+              type="range"
+              aria-label="Jump to page"
+              min={1}
+              max={pages.length}
+              value={page + 1}
+              onChange={(e) => go(+e.target.value - 1)}
+            />
+            <button onClick={() => setNavigation(false)}>Done</button>
+          </div>
+          {pages[page]?.thumbnail && (
+            <div className="pagePreviews">
+              {pages.slice(Math.max(0, page - 2), page + 3).map((item, i) => {
+                const n = Math.max(0, page - 2) + i;
+                return (
+                  <button
+                    key={n}
+                    title={"Go to page " + (n + 1)}
+                    aria-current={n === page ? "page" : undefined}
+                    onClick={() => {
+                      go(n);
+                      setNavigation(false);
+                    }}
+                  >
+                    <PagePreview item={item} />
+                    {n + 1}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+      {scrolling && !immersive && (
+        <span className="scrollBadge" aria-hidden="true">
+          {page + 1} / {pages.length}
+        </span>
+      )}
+      {immersive && (
+        <button className="restoreTools" onClick={() => setImmersive(false)}>
+          Show controls
+        </button>
+      )}
+      <div
+        className="stage"
+        ref={stage}
+        onTouchStart={(e) => {
+          const t = e.touches[0];
+          tabSwipe.current =
+            e.touches.length === 1 &&
+            !desktop &&
+            zoom <= 100 &&
+            matchMedia("(max-width:620px)").matches &&
+            t.clientX > 60 &&
+            e.currentTarget.scrollWidth <= e.currentTarget.clientWidth + 1
+              ? { x: t.clientX, y: t.clientY }
+              : null;
+        }}
+        onTouchMove={(e) => {
+          if (
+            e.touches.length !== 1 ||
+            (tabSwipe.current &&
+              Math.abs(e.touches[0].clientY - tabSwipe.current.y) > 36)
+          )
+            tabSwipe.current = null;
+        }}
+        onTouchCancel={() => {
+          tabSwipe.current = null;
+        }}
+        onTouchEnd={(e) => {
+          const start = tabSwipe.current;
+          tabSwipe.current = null;
+          if (!start || e.touches.length) return;
+          const t = e.changedTouches[0],
+            dx = t.clientX - start.x;
+          if (
+            Math.abs(dx) < 92 ||
+            Math.abs(dx) < Math.abs(t.clientY - start.y) * 2
+          )
+            return;
+          const state = useStore.getState();
+          const next =
+            state.tabs[
+              state.tabs.findIndex((t) => t.path === tab.path) +
+                (dx < 0 ? 1 : -1)
+            ];
+          if (next) useStore.setState({ active: next.path });
+        }}
+        onClick={(event) => {
+          if (!desktop && !event.detail) return;
+          if (
+            !desktop &&
+            matchMedia("(max-width:620px)").matches &&
+            !window.getSelection()?.toString() &&
+            !(event.target as Element).closest("a,button,input,select,mark")
+          )
+            setImmersive((v) => !v);
+        }}
+      >
         {(problem || !content) && (
           <div className="empty">{problem || "Opening file…"}</div>
         )}

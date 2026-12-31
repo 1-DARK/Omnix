@@ -3,10 +3,18 @@ import { checkOfficeSize, officeParts } from "./office-package";
 
 const MAX_CELLS = 500_000;
 
-function readWorkbook(data: ArrayBuffer, format: "xls" | "xlsx") {
+function readWorkbook(data: ArrayBuffer, format: "xls" | "xlsx" | "ods") {
   checkOfficeSize(data);
   const bytes = new Uint8Array(data);
-  if (format === "xlsx") {
+  if (format === "ods") {
+    const parts = officeParts(data, (name) => name === "mimetype");
+    if (
+      !parts.mimetype ||
+      new TextDecoder().decode(parts.mimetype).trim() !==
+        "application/vnd.oasis.opendocument.spreadsheet"
+    )
+      throw Error("Invalid OpenDocument spreadsheet.");
+  } else if (format === "xlsx") {
     let workbook = false;
     officeParts(data, (name) => {
       if (name === "xl/workbook.xml") workbook = true;
@@ -61,7 +69,9 @@ function readWorkbook(data: ArrayBuffer, format: "xls" | "xlsx") {
 
 self.addEventListener(
   "message",
-  (event: MessageEvent<{ data: ArrayBuffer; format: "xls" | "xlsx" }>) => {
+  (
+    event: MessageEvent<{ data: ArrayBuffer; format: "xls" | "xlsx" | "ods" }>,
+  ) => {
     try {
       self.postMessage({
         sheets: readWorkbook(event.data.data, event.data.format),

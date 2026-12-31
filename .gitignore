@@ -3,6 +3,7 @@ dist/
 src-tauri/target/
 src-tauri/gen/
 .DS_Store
+public/ocr/
 public/cmaps/
 public/standard_fonts/
 public/wasm/

@@ -93,3 +93,6 @@ done
 
 # Ensure the system print UI returned focus to the viewer.
 wait_for_screen '(text|content-desc)="File actions"'
+
+check_document VIEW xlsx application/vnd.openxmlformats-officedocument.spreadsheetml.sheet tests/fixtures/route.xlsx 'North'
+check_document SEND ppt application/vnd.ms-powerpoint tests/fixtures/route.ppt 'Legacy route'
