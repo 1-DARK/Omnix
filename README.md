@@ -1,13 +1,13 @@
 <div align="center">
   <img src="public/omnix.svg" width="76" height="76" alt="Omnix logo">
   <h1>Omnix</h1>
-  <p><strong>One viewer for the files you already have.</strong></p>
-  <p>Open documents, spreadsheets, images, and e-books in one read-only workspace.<br>No account needed. Your files stay on your device.</p>
+  <p><strong>An offline document viewer and PDF toolkit.</strong></p>
+  <p>Read documents, spreadsheets, presentations, images, and e-books.<br>On Android, scan paper documents and edit PDF copies. No account or uploads required.</p>
   <p>
     <a href="https://github.com/1-DARK/Omnix/releases/download/v0.1.2/Omnix-macOS-Apple-Silicon.zip"><img alt="Download for Mac (Apple Silicon)" src="https://img.shields.io/badge/Download_for_Mac-Apple_Silicon-202632?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
     <a href="https://github.com/1-DARK/Omnix/releases/download/v0.1.9/Omnix-Android.apk"><img alt="Download Android APK" src="https://img.shields.io/badge/Download_for_Android-APK-14734b?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   </p>
-  <p><a href="#get-started">Get started</a> · <a href="#supported-formats">Supported formats</a> · <a href="#development">Development</a> · <a href="https://github.com/1-DARK/Omnix/releases">All releases</a></p>
+  <p><a href="#get-started">Get started</a> · <a href="#what-you-can-do-on-android">Android features</a> · <a href="#supported-formats">Supported formats</a> · <a href="#development">Development</a> · <a href="https://github.com/1-DARK/Omnix/releases">All releases</a></p>
   <img src="docs/images/omnix-desktop.webp" width="920" alt="Omnix displaying the South Island guide PDF, with file tabs, a library sidebar, and page, zoom, and search controls">
 </div>
 
@@ -15,11 +15,11 @@
 
 - **Read offline.** Open local files without uploading them. Only checking for and downloading updates needs an internet connection.
 - **Switch between files in tabs.** Search supported documents, zoom in, or jump to the page you need without closing your other files.
-- **Pick up where you left off.** On desktop, recent files and bookmarks stay in a local library. Light and dark themes are built in.
+- **Find your files again.** Recent files and bookmarks stay on your device. On Android, files with lasting access can reopen at the previous page and zoom.
 
 ## Get started
 
-**Android [v0.1.9](https://github.com/1-DARK/Omnix/releases/tag/v0.1.9)** · [SHA-256](https://github.com/1-DARK/Omnix/releases/download/v0.1.9/SHA256SUMS.txt)
+**Android [v0.1.9](https://github.com/1-DARK/Omnix/releases/tag/v0.1.9)** · [Download APK (8.51 MB)](https://github.com/1-DARK/Omnix/releases/download/v0.1.9/Omnix-Android.apk) · [SHA-256](https://github.com/1-DARK/Omnix/releases/download/v0.1.9/SHA256SUMS.txt)
 
 **Mac [v0.1.2](https://github.com/1-DARK/Omnix/releases/tag/v0.1.2)** · [SHA-256](https://github.com/1-DARK/Omnix/releases/download/v0.1.2/SHA256SUMS.txt)
 
@@ -28,39 +28,32 @@
 | **macOS · Apple Silicon** | Download the ZIP, unzip it, and move `Omnix.app` to Applications. | The app is ad hoc signed and not notarized. macOS may block launch. |
 | **Android · 8 or newer** | Download the APK, open it, and confirm installation. Use a current Android System WebView. | Install over `0.1.1` or newer to keep app data. If you still have `0.1.0`, uninstall it first because the signing key changed. That clears the old app’s settings and local app data. |
 
-**Open your first file:** Choose **Open files** or drop a file onto the desktop window. The library starts empty and lists only files you’ve opened. On Android, tap a downloaded PDF or Word (`.docx`) file in WhatsApp and choose **Omnix**, or use **Share → Omnix**. Direct opening for Word files requires `0.1.3` or newer. If Omnix doesn't appear, save the document and open it from the app’s file picker.
-
-**Zoom on Android:** Spread two fingers apart to zoom in or pinch them together to zoom out. Use one finger to scroll.
-
-**Android sidebar gesture (`0.1.6` and newer):** Swipe right from just inside the left edge to open the sidebar. Swipe left across the sidebar to close it. The sidebar button still works.
-
-**Android file actions (`0.1.6` and newer):** Open a document and tap **⋯** to share the original, save a copy to a location you choose, or print the page you’re viewing.
+Choose **Open files**, or drop a file onto the desktop window. On Android, you can also choose **Open with → Omnix** or **Share → Omnix** for supported file types. If Omnix does not appear in the other app, save the file to your device and use **Open files**.
 
 ### Stay up to date
 
-The sidebar shows your **current version**. Starting with `0.1.2`, Omnix checks GitHub on startup and when you select **Check for updates**.
+The sidebar shows your current version and **Check for updates**. On Android, you can turn off startup checks in **Settings** and still check manually.
 
 - **Android `0.1.4` and newer:** **Update now** downloads inside Omnix and opens the system installer without a browser. The first time, Android may ask you to enable **Allow from this source** for Omnix. Android still asks you to confirm each installation. If you're on an older Android build, download and install the current APK manually once to get this flow.
 - **Apple Silicon Mac:** **Download update** opens the ZIP in your browser. Unzip it and replace the app in Applications.
 
-### New in Android 0.1.8
+## What you can do on Android
 
-- **Library:** Files selected with **Open files** can be remembered when their provider allows persistent read access (up to 100 grants). Recent files, bookmarks, preview images for PDFs and pictures, and page/zoom are kept locally. Direct shares with only a temporary grant need to be picked again after restart. Long-press a library entry for actions. **Settings → Private reading** closes tabs and suspends history; **Clear library and reading history** also releases saved grants without deleting originals.
-- **Reader:** Tap the page on a phone to hide or restore controls. Tap the page counter to scrub through a document or jump using nearby PDF thumbnails. Swipe horizontally between tabs on fit-width pages. PDFs can prompt for a password; it is not saved. Android can print an original PDF or a page range, subject to the provider and platform PDF decoder. The current-page option remains available.
-- **Camera, OCR and speech:** Choose **Scan with camera** for a full-resolution photo (no automatic cropping). Use **⋯ → Recognize text offline** on an image or PDF page for English OCR; the model ships in the APK, and the result is selectable text, not a new PDF text layer. **Read page aloud** uses an installed Android voice that does not require a network connection.
-- **PDF tools:** Open PDFs, PNGs or JPEGs, then choose **PDF tools** in the sidebar. Select and reorder inputs and page ranges, create a PDF, optionally draw highlights or a handwritten mark, and save a new copy. Markup is flattened into page content; it is not a cryptographic signature. **Compress copy** optionally creates a smaller image-only PDF: it discards text layers and links, and keeps the previous export if the result would be larger. Exports are limited to 64 MiB and 500 pages and do not edit the originals. Password-protected files are for reading, not export.
-- **Settings:** System/light/dark/AMOLED themes, optional Android 12+ accent colour, and a switch for automatic update checks. Manual checks still work.
-- **Format additions:** ODT and FB2 text, ODS and TSV tables, CBZ image pages, ZIP entry lists (no extraction), BMP, TIFF (including multi-page TIFF), WebView-supported AVIF, device-dependent HEIC/HEIF previews, plus HTML/CSS/JS/Python/log files as inert source text. Android advertises specific supported MIME types for opening and sharing. If a sender supplies an unknown MIME type, use **Open files** instead.
+| Task | Where to do it |
+| --- | --- |
+| **Read and navigate** | Scroll through PDF and DOCX pages, pinch to zoom, or tap the page counter to jump using a slider or nearby PDF thumbnails. Tap the page to hide or show controls. |
+| **Change the PDF view** | Open **⋯** for rotation, fit width, fit page, or page-level night view. These settings don’t modify the original. |
+| **Mark up a PDF** | Choose **⋯ → Edit PDF** on an unencrypted PDF to add short Latin-1 text notes, highlights, or handwritten marks. Save a copy rather than overwriting the original. |
+| **Combine or extract pages** | Open PDFs, PNGs, or JPEGs, then choose **PDF tools** in the sidebar. Reorder inputs, select page ranges, or convert images into a PDF. |
+| **Scan and read aloud** | **Scan with camera** captures a photo without automatic cropping. Use **⋯ → Recognize text offline** for selectable English text, or **Read page aloud** with an installed offline Android voice. OCR does not add a text layer to the file. |
+| **Share, save, or print** | Open **⋯** in the viewer, or share the original from **Recent**, **Bookmarks**, or the long-press menu. Print the current page or, when Android can read the original PDF, the whole PDF or a page range. |
+| **Customize or read privately** | In **Settings**, choose system, light, dark, or AMOLED appearance, enable Android 12+ accent colour, or turn on **Private reading** to skip history. Clearing history releases saved access without deleting originals. |
 
-### New in Android 0.1.9
+**If a file says “Select again to reopen” in Recent:** Android granted only temporary access. Omnix keeps the entry, but you’ll need to pick the original again through **Open files**. Files with lasting access can reopen directly.
 
-- **Share from the library:** Share the original directly from Recent, Bookmarks or the long-press menu when Omnix still has file access.
-- **Recent files:** Android keeps a Recent entry even when another app granted temporary access. Files with lasting access reopen directly; otherwise, select the original again through **Open files**. Private reading still skips history.
-- **PDF view options:** open **⋯** to rotate the view, fit the whole page or the width, or enable page-level night view. These are reading settings, not edits to the original PDF.
-- **Edit PDF:** open an unencrypted PDF and choose **⋯ → Edit PDF** to add short Latin-1 text notes, highlights, or handwritten marks and save a new PDF. This doesn't replace existing PDF text.
-- **Office previews:** Android opens DOC and RTF as formatted, reflowed previews. DOCX can use saved page breaks, Excel previews honor merged cells and saved row and column dimensions where available, and simple PPTX slides retain basic placement. Unsupported layouts fall back to a simpler preview. Full Office editing and exact layout matching are not supported.
+See the [v0.1.9 release notes](https://github.com/1-DARK/Omnix/releases/tag/v0.1.9) for this update’s changes.
 
-## Supported formats (published builds)
+## Supported formats
 
 | Type | macOS | Android |
 | --- | --- | --- |
@@ -76,11 +69,12 @@ The sidebar shows your **current version**. Starting with `0.1.2`, Omnix checks 
 <details>
 <summary>Viewer behavior, privacy, and limits</summary>
 
-- On Android `0.1.7` and newer, scroll vertically through PDF and DOCX pages. Printing uses the page currently in view. Spreadsheets and presentations keep their sheet and slide controls.
+- Spreadsheets and presentations use sheet and slide controls. Omnix previews Office files; it does not edit them or guarantee an exact layout match.
 - PDF search and selection require a text layer; Android can recognize scanned English text on demand without changing the document. DOCX page breaks depend on the source file. EPUB supports chapter navigation, without embedded media or publisher styling.
 - Spreadsheet previews show stored cell values and basic layout, without charts or formula recalculation. Android can retain basic placement for simple PPTX slides and otherwise shows text and supported embedded pictures in PPTX and ODP. PPT previews are text-only. Animations and embedded media aren't reproduced. Use **Open files** to select these Office formats on Android. Markdown does not load external images or links.
-- The desktop library stores file paths, sizes, timestamps, and bookmarks in a local SQLite database. It keeps 100 recent entries plus bookmarks. Removing an entry doesn’t delete the original file. Android and browser users may need to reopen files after restarting.
-- Files are limited to 128 MiB (32 MiB for the new Android Office previews), spreadsheet previews to 500,000 cells, presentation previews on Android to 500 slides, and desktop Office conversions to 90 seconds. Use trusted files. Use PDF tools to mark up a copy; original files are never edited in place.
+- The desktop library stores metadata and bookmarks in local SQLite. Android stores history locally and can retain up to 100 read grants. Browser file access is session-only.
+- The general file limit is 128 MiB; some Android previews have a 32 MiB limit. Spreadsheet previews are limited to 500,000 cells, Android presentations to 500 slides, and desktop Office conversion to 90 seconds.
+- PDF exports are limited to 64 MiB and 500 pages. Password-protected PDFs are for reading, not export, and passwords are not saved. Markup is flattened into the copy and is not a digital signature. Optional image-only compression removes searchable text and links.
 - **Keyboard shortcuts** in the desktop sidebar lists the full set. Use arrow keys for page navigation and Enter or Shift+Enter to move between search matches. Result counts are for the visible page.
 
 </details>
