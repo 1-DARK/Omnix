@@ -111,6 +111,53 @@ function table({ name, rows, columns, heights, merges }: Sheet): Page[] {
     },
   );
 }
+/**
+ * docx-preview only breaks pages at explicit page breaks, so a long page
+ * becomes one tall section. Split overflowing sections like Word would.
+ */
+async function paginateDocx(box: HTMLElement) {
+  box.style.cssText =
+    "position:absolute;left:-99999px;top:0;visibility:hidden;pointer-events:none";
+  document.body.append(box);
+  try {
+    for (const sec of Array.from(
+      box.querySelectorAll<HTMLElement>("section.docx"),
+    )) {
+      let cur: HTMLElement = sec;
+      for (let guard = 0; guard < 200; guard++) {
+        const cs = getComputedStyle(cur);
+        const pageH = parseFloat(cs.minHeight) || cur.clientHeight;
+        const article = cur.querySelector<HTMLElement>(":scope > article");
+        if (!article || !pageH) break;
+        const footer = cur.querySelector<HTMLElement>(":scope > footer");
+        const limit =
+          cur.getBoundingClientRect().top +
+          pageH -
+          (parseFloat(cs.paddingBottom) || 0) -
+          (footer ? footer.offsetHeight : 0);
+        const kids = Array.from(article.children) as HTMLElement[];
+        const at = kids.findIndex(
+          (k, i) => i > 0 && k.getBoundingClientRect().bottom > limit + 1,
+        );
+        if (at < 1) break;
+        const next = cur.cloneNode(false) as HTMLElement;
+        const nextArticle = article.cloneNode(false) as HTMLElement;
+        nextArticle.append(...kids.slice(at));
+        for (const part of Array.from(cur.children)) {
+          if (part === article) next.append(nextArticle);
+          else if (part.tagName === "HEADER" || part.tagName === "FOOTER")
+            next.append(part.cloneNode(true));
+        }
+        cur.after(next);
+        cur = next;
+      }
+    }
+  } finally {
+    box.remove();
+    box.style.cssText = "";
+  }
+}
+
 export async function prepare(
   tab: Tab,
   password?: (
@@ -367,7 +414,13 @@ export async function prepare(
     box.querySelectorAll("img").forEach((img) => {
       if (!img.src.startsWith("data:")) img.remove();
     });
+    // Word falls back to Times New Roman when a file defines no fonts.
+    const fallback = document.createElement("style");
+    fallback.textContent =
+      "section.docx{font-family:'Times New Roman',Times,serif}";
+    box.prepend(fallback);
     const styles = Array.from(box.querySelectorAll("style"));
+    await paginateDocx(box);
     const parts = Array.from(box.querySelectorAll("section.docx"));
     return {
       pages: parts.map((part, i) => ({
