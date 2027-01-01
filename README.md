@@ -5,7 +5,7 @@
   <p>Read documents, spreadsheets, presentations, images, and e-books.<br>On Android, scan paper documents and edit PDF copies. No account or uploads required.</p>
   <p>
     <a href="https://github.com/1-DARK/Omnix/releases/download/v0.1.2/Omnix-macOS-Apple-Silicon.zip"><img alt="Download for Mac (Apple Silicon)" src="https://img.shields.io/badge/Download_for_Mac-Apple_Silicon-202632?style=for-the-badge&amp;logo=apple&amp;logoColor=white"></a>
-    <a href="https://github.com/1-DARK/Omnix/releases/download/v0.1.9/Omnix-Android.apk"><img alt="Download Android APK" src="https://img.shields.io/badge/Download_for_Android-APK-14734b?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
+    <a href="https://github.com/1-DARK/Omnix/releases/download/v0.1.10/Omnix-Android.apk"><img alt="Download Android APK" src="https://img.shields.io/badge/Download_for_Android-APK-14734b?style=for-the-badge&amp;logo=android&amp;logoColor=white"></a>
   </p>
   <p><a href="#get-started">Get started</a> · <a href="#what-you-can-do-on-android">Android features</a> · <a href="#supported-formats">Supported formats</a> · <a href="#development">Development</a> · <a href="https://github.com/1-DARK/Omnix/releases">All releases</a></p>
   <img src="docs/images/omnix-desktop.webp" width="920" alt="Omnix displaying the South Island guide PDF, with file tabs, a library sidebar, and page, zoom, and search controls">
@@ -19,7 +19,7 @@
 
 ## Get started
 
-**Android [v0.1.9](https://github.com/1-DARK/Omnix/releases/tag/v0.1.9)** · [Download APK (8.51 MB)](https://github.com/1-DARK/Omnix/releases/download/v0.1.9/Omnix-Android.apk) · [SHA-256](https://github.com/1-DARK/Omnix/releases/download/v0.1.9/SHA256SUMS.txt)
+**Android [v0.1.10](https://github.com/1-DARK/Omnix/releases/tag/v0.1.10)** · [Download APK (8.51 MB)](https://github.com/1-DARK/Omnix/releases/download/v0.1.10/Omnix-Android.apk) · [SHA-256](https://github.com/1-DARK/Omnix/releases/download/v0.1.10/SHA256SUMS.txt)
 
 **Mac [v0.1.2](https://github.com/1-DARK/Omnix/releases/tag/v0.1.2)** · [SHA-256](https://github.com/1-DARK/Omnix/releases/download/v0.1.2/SHA256SUMS.txt)
 
@@ -51,7 +51,7 @@ The sidebar shows your current version and **Check for updates**. On Android, yo
 
 **If a file says “Select again to reopen” in Recent:** Android granted only temporary access. Omnix keeps the entry, but you’ll need to pick the original again through **Open files**. Files with lasting access can reopen directly.
 
-See the [v0.1.9 release notes](https://github.com/1-DARK/Omnix/releases/tag/v0.1.9) for this update’s changes.
+See the [v0.1.10 release notes](https://github.com/1-DARK/Omnix/releases/tag/v0.1.10) for this update’s changes.
 
 ## Supported formats
 
@@ -70,7 +70,7 @@ See the [v0.1.9 release notes](https://github.com/1-DARK/Omnix/releases/tag/v0.1
 <summary>Viewer behavior, privacy, and limits</summary>
 
 - Spreadsheets and presentations use sheet and slide controls. Omnix previews Office files; it does not edit them or guarantee an exact layout match.
-- PDF search and selection require a text layer; Android can recognize scanned English text on demand without changing the document. DOCX page breaks depend on the source file. EPUB supports chapter navigation, without embedded media or publisher styling.
+- PDF search and selection require a text layer; Android can recognize scanned English text on demand without changing the document. DOCX previews use saved page breaks and split long sections across pages; pagination can differ from Word. EPUB supports chapter navigation, without embedded media or publisher styling.
 - Spreadsheet previews show stored cell values and basic layout, without charts or formula recalculation. Android can retain basic placement for simple PPTX slides and otherwise shows text and supported embedded pictures in PPTX and ODP. PPT previews are text-only. Animations and embedded media aren't reproduced. Use **Open files** to select these Office formats on Android. Markdown does not load external images or links.
 - The desktop library stores metadata and bookmarks in local SQLite. Android stores history locally and can retain up to 100 read grants. Browser file access is session-only.
 - The general file limit is 128 MiB; some Android previews have a 32 MiB limit. Spreadsheet previews are limited to 500,000 cells, Android presentations to 500 slides, and desktop Office conversion to 90 seconds.
